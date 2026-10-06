@@ -17,17 +17,17 @@ weighted avg     0.9773    0.9772    0.9772      7766
 Naive Bayes
 ===========
 Confusion matrix (rows = actual Fake/Real, columns = predicted Fake/Real):
-[[3289  291]
+[[3288  292]
  [ 208 3978]]
 
               precision    recall  f1-score   support
 
-        Fake     0.9405    0.9187    0.9295      3580
-        Real     0.9318    0.9503    0.9410      4186
+        Fake     0.9405    0.9184    0.9293      3580
+        Real     0.9316    0.9503    0.9409      4186
 
-    accuracy                         0.9357      7766
-   macro avg     0.9362    0.9345    0.9352      7766
-weighted avg     0.9358    0.9357    0.9357      7766
+    accuracy                         0.9356      7766
+   macro avg     0.9361    0.9344    0.9351      7766
+weighted avg     0.9357    0.9356    0.9356      7766
 
 
 SVM
