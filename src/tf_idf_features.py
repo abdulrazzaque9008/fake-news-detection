@@ -1,43 +1,38 @@
-import pandas as pd
-from sklearn.feature_extraction.text import TfidfVectorizer
+"""
+STEP 4 - TF-IDF feature extraction (demonstration)
 
-# Load the datasets
-fake = pd.read_csv("dataset/ISOT/Fake.csv")
-true = pd.read_csv("dataset/ISOT/True.csv")
+    python src/tf_idf_features.py
 
-# Add labels
-fake["label"] = 0
-true["label"] = 1
+TF-IDF turns each article into a long list of numbers (one per vocabulary word).
+The vectorizer is fitted on the TRAINING articles only (see train_test_split.py
+for why) and then used to transform the test articles.
+"""
 
-# Combine datasets
-data = pd.concat([fake, true], ignore_index=True)
+from data_utils import create_vectorizer, prepare_dataset, split_data
 
-# Combine title and text
-data["content"] = data["title"] + " " + data["text"]
+data = prepare_dataset()
+text_train, text_test, y_train, y_test = split_data(data)
 
-# Shuffle the dataset
-data = data.sample(frac=1, random_state=42).reset_index(drop=True)
+tfidf = create_vectorizer()
+X_train = tfidf.fit_transform(text_train)   # learn vocabulary + IDF, then convert
+X_test = tfidf.transform(text_test)          # only convert (nothing is learned)
 
+print("\nTF-IDF training matrix shape:", X_train.shape, "(articles x words)")
+print("TF-IDF testing matrix shape :", X_test.shape)
 
-# Create TF-IDF vectorizer
-tfidf = TfidfVectorizer(
-    stop_words="english",
-    max_features=50000
-)
+feature_names = tfidf.get_feature_names_out()
+print("\nFirst 10 feature names (alphabetical):")
+print(feature_names[:10])
 
-# Convert text into numerical features
-X = tfidf.fit_transform(data["content"])
+# The matrix is SPARSE: it only stores the non-zero values
+total_cells = X_train.shape[0] * X_train.shape[1]
+print(f"\nNon-zero values: {X_train.nnz} out of {total_cells} cells "
+      f"({X_train.nnz / total_cells * 100:.2f} %)")
+print("Matrix type:", type(X_train))
 
-# Target labels
-y = data["label"]
-
-
-# Display information
-print("TF-IDF Feature Matrix Shape:", X.shape)
-print("Number of Labels:", len(y))
-
-print("\nFirst 10 Feature Names:")
-print(tfidf.get_feature_names_out()[:10])
-
-print("\nFeature Matrix Type:")
-print(type(X))
+# The highest-scoring words of the first training article
+first_article = X_train[0]
+top = first_article.data.argsort()[::-1][:10]
+print("\nTop 10 TF-IDF words of the first training article:")
+for i in top:
+    print(f"  {feature_names[first_article.indices[i]]:<15} {first_article.data[i]:.3f}")

@@ -1,0 +1,48 @@
+Logistic Regression
+===================
+Confusion matrix (rows = actual Fake/Real, columns = predicted Fake/Real):
+[[3467  113]
+ [  64 4122]]
+
+              precision    recall  f1-score   support
+
+        Fake     0.9819    0.9684    0.9751      3580
+        Real     0.9733    0.9847    0.9790      4186
+
+    accuracy                         0.9772      7766
+   macro avg     0.9776    0.9766    0.9770      7766
+weighted avg     0.9773    0.9772    0.9772      7766
+
+
+Naive Bayes
+===========
+Confusion matrix (rows = actual Fake/Real, columns = predicted Fake/Real):
+[[3289  291]
+ [ 208 3978]]
+
+              precision    recall  f1-score   support
+
+        Fake     0.9405    0.9187    0.9295      3580
+        Real     0.9318    0.9503    0.9410      4186
+
+    accuracy                         0.9357      7766
+   macro avg     0.9362    0.9345    0.9352      7766
+weighted avg     0.9358    0.9357    0.9357      7766
+
+
+SVM
+===
+Confusion matrix (rows = actual Fake/Real, columns = predicted Fake/Real):
+[[3510   70]
+ [  43 4143]]
+
+              precision    recall  f1-score   support
+
+        Fake     0.9879    0.9804    0.9842      3580
+        Real     0.9834    0.9897    0.9865      4186
+
+    accuracy                         0.9854      7766
+   macro avg     0.9856    0.9851    0.9854      7766
+weighted avg     0.9855    0.9854    0.9854      7766
+
+

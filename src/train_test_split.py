@@ -1,46 +1,32 @@
-import pandas as pd
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.model_selection import train_test_split
+"""
+STEP 5 - Train/test split (demonstration)
 
-# Load datasets
-fake = pd.read_csv("dataset/ISOT/Fake.csv")
-true = pd.read_csv("dataset/ISOT/True.csv")
+    python src/train_test_split.py
 
-# Add labels
-fake["label"] = 0
-true["label"] = 1
+Correct order (no data leakage):
+  1. Split the CLEANED TEXT into 80% training and 20% testing
+  2. Fit TF-IDF on the training text only
+  3. Transform the testing text with the already-fitted vectorizer
 
-# Combine datasets
-data = pd.concat([fake, true], ignore_index=True)
+The original version of this step fitted TF-IDF on ALL articles before
+splitting, so the IDF values had already "seen" the test articles.
+"""
 
-# Combine title and text
-data["content"] = data["title"] + " " + data["text"]
+from data_utils import create_vectorizer, prepare_dataset, split_data
 
-# Shuffle dataset
-data = data.sample(frac=1, random_state=42).reset_index(drop=True)
+data = prepare_dataset()
 
-# TF-IDF
-tfidf = TfidfVectorizer(
-    stop_words="english",
-    max_features=50000
-)
+# 1. Split the raw (cleaned) text, stratified so both parts keep the Fake/Real ratio
+text_train, text_test, y_train, y_test = split_data(data)
 
-X = tfidf.fit_transform(data["content"])
-y = data["label"]
+# 2 + 3. Fit on training text only, then transform the test text
+tfidf = create_vectorizer()
+X_train = tfidf.fit_transform(text_train)
+X_test = tfidf.transform(text_test)
 
-# Split into training and testing data
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.20,
-    random_state=42,
-    stratify=y
-)
-
-# Display results
-print("Total samples:", X.shape[0])
+print("\nTotal samples   :", len(data))
 print("Training samples:", X_train.shape[0])
-print("Testing samples:", X_test.shape[0])
+print("Testing samples :", X_test.shape[0])
 
-print("\nTraining labels:", y_train.shape)
-print("Testing labels:", y_test.shape)
+print("\nLabel share in training set:", y_train.value_counts(normalize=True).round(3).to_dict())
+print("Label share in testing set :", y_test.value_counts(normalize=True).round(3).to_dict())
