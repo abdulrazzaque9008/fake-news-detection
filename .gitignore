@@ -1,0 +1,24 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Trained models: re-create them with  python src/train_all_models.py
+# (pickled scikit-learn models depend on the installed scikit-learn version)
+models/*.pkl
+
+# Datasets downloaded automatically by the scripts
+dataset/FakeNewsNet/
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Streamlit local secrets
+.streamlit/secrets.toml

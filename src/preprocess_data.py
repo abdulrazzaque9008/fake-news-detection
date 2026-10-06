@@ -1,52 +1,29 @@
-import pandas as pd
-import re
+"""
+STEP 3 - Text preprocessing (demonstration)
 
-# Load the datasets
-fake = pd.read_csv("dataset/ISOT/Fake.csv")
-true = pd.read_csv("dataset/ISOT/True.csv")
+    python src/preprocess_data.py
 
-# Add labels
-fake["label"] = 0
-true["label"] = 1
+The cleaning functions now live in data_utils.py so that training, evaluation
+and the web app all use exactly the same preprocessing. This script shows what
+the cleaning does to a real article.
+"""
 
-# Combine both datasets
-data = pd.concat([fake, true], ignore_index=True)
+from data_utils import build_content, load_raw_dataset, prepare_dataset
 
-# Combine title and article text
-data["content"] = data["title"] + " " + data["text"]
+raw = load_raw_dataset()
 
+# Show one Real article before and after cleaning
+example = raw[raw["label"] == 1].iloc[0]
+print("BEFORE cleaning (title + first 300 characters of text):")
+print(example["title"], "|", example["text"][:300])
 
-# Function to clean text
-def clean_text(text):
-    # Convert text to lowercase
-    text = text.lower()
+print("\nAFTER cleaning (first 300 characters):")
+print(build_content(example["title"], example["text"])[:300])
 
-    # Remove URLs
-    text = re.sub(r"http\S+|www\S+|https\S+", "", text)
+# Run the full preparation: cleaning + removing empty and duplicate articles
+print("\nPreparing the full dataset...")
+data = prepare_dataset()
 
-    # Remove HTML tags
-    text = re.sub(r"<.*?>", "", text)
-
-    # Remove special characters and numbers
-    text = re.sub(r"[^a-zA-Z\s]", "", text)
-
-    # Remove extra spaces
-    text = re.sub(r"\s+", " ", text).strip()
-
-    return text
-
-
-# Apply cleaning
-data["content"] = data["content"].apply(clean_text)
-
-# Shuffle the dataset
-data = data.sample(frac=1, random_state=42).reset_index(drop=True)
-
-# Display results
-print("Dataset Shape:", data.shape)
-
-print("\nFirst Cleaned Article:")
-print(data["content"].iloc[0])
-
-print("\nLabel of First Article:")
-print(data["label"].iloc[0])
+print("\nFirst cleaned article:")
+print(data["content"].iloc[0][:300])
+print("Label of first article:", data["label"].iloc[0], "(0 = Fake, 1 = Real)")
