@@ -28,7 +28,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 
 import logistic_regression
 import naive_bayes
@@ -81,6 +87,8 @@ def load_fakenewsnet(subset):
 
 def score(model, X, y_true, experiment, test_set, name):
     y_pred = model.predict(X)
+    # Confusion-matrix counts (Fake = 0 is "negative", Real = 1 is "positive")
+    (tn, fp), (fn, tp) = confusion_matrix(y_true, y_pred, labels=[0, 1])
     return {
         "Experiment": experiment,
         "Test set": test_set,
@@ -93,6 +101,7 @@ def score(model, X, y_true, experiment, test_set, name):
         "F1 Score": f1_score(y_true, y_pred, zero_division=0),
         # Macro F1 = average of Fake-F1 and Real-F1: fairer when classes are unbalanced
         "Macro F1": f1_score(y_true, y_pred, average="macro", zero_division=0),
+        "TN": int(tn), "FP": int(fp), "FN": int(fn), "TP": int(tp),
     }
 
 

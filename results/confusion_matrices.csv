@@ -1,0 +1,13 @@
+Algorithm,Actual,Predicted,Count
+Logistic Regression,Fake,Fake,3467
+Logistic Regression,Fake,Real,113
+Logistic Regression,Real,Fake,64
+Logistic Regression,Real,Real,4122
+Naive Bayes,Fake,Fake,3289
+Naive Bayes,Fake,Real,291
+Naive Bayes,Real,Fake,208
+Naive Bayes,Real,Real,3978
+SVM,Fake,Fake,3510
+SVM,Fake,Real,70
+SVM,Real,Fake,43
+SVM,Real,Real,4143

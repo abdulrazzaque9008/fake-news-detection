@@ -1,16 +1,16 @@
-Experiment,Test set,Algorithm,Articles,Fake share,Accuracy,Precision,Recall,F1 Score,Macro F1
-A. Full-article model,FakeNewsNet-Politifact,Logistic Regression,977,0.437,0.565,0.8453,0.2782,0.4186,0.5355
-A. Full-article model,FakeNewsNet-Gossipcop,Logistic Regression,20709,0.236,0.2601,0.7662,0.0456,0.086,0.2323
-A. Full-article model,FakeNewsNet-Politifact,Naive Bayes,977,0.437,0.6203,0.7374,0.5055,0.5998,0.6193
-A. Full-article model,FakeNewsNet-Gossipcop,Naive Bayes,20709,0.236,0.2848,0.7706,0.0911,0.1629,0.2693
-A. Full-article model,FakeNewsNet-Politifact,SVM,977,0.437,0.5844,0.7727,0.3709,0.5012,0.5725
-A. Full-article model,FakeNewsNet-Gossipcop,SVM,20709,0.236,0.3384,0.785,0.1846,0.2989,0.3363
-B. Headline-only model,ISOT test (same dataset),Logistic Regression,7766,0.461,0.9386,0.9249,0.9644,0.9442,0.9379
-B. Headline-only model,FakeNewsNet-Politifact,Logistic Regression,977,0.437,0.6592,0.721,0.6436,0.6801,0.6577
-B. Headline-only model,FakeNewsNet-Gossipcop,Logistic Regression,20709,0.236,0.4669,0.76,0.4418,0.5588,0.4427
-B. Headline-only model,ISOT test (same dataset),Naive Bayes,7766,0.461,0.9388,0.9432,0.9434,0.9433,0.9385
-B. Headline-only model,FakeNewsNet-Politifact,Naive Bayes,977,0.437,0.6172,0.7366,0.4982,0.5944,0.616
-B. Headline-only model,FakeNewsNet-Gossipcop,Naive Bayes,20709,0.236,0.3153,0.752,0.155,0.2571,0.3111
-B. Headline-only model,ISOT test (same dataset),SVM,7766,0.461,0.9448,0.944,0.9541,0.949,0.9444
-B. Headline-only model,FakeNewsNet-Politifact,SVM,977,0.437,0.6745,0.7417,0.6473,0.6913,0.6736
-B. Headline-only model,FakeNewsNet-Gossipcop,SVM,20709,0.236,0.4395,0.7714,0.3787,0.508,0.4284
+Experiment,Test set,Algorithm,Articles,Fake share,Accuracy,Precision,Recall,F1 Score,Macro F1,TN,FP,FN,TP
+A. Full-article model,FakeNewsNet-Politifact,Logistic Regression,977,0.437,0.565,0.8453,0.2782,0.4186,0.5355,399,28,397,153
+A. Full-article model,FakeNewsNet-Gossipcop,Logistic Regression,20709,0.236,0.2601,0.7662,0.0456,0.086,0.2323,4666,220,15102,721
+A. Full-article model,FakeNewsNet-Politifact,Naive Bayes,977,0.437,0.6203,0.7374,0.5055,0.5998,0.6193,328,99,272,278
+A. Full-article model,FakeNewsNet-Gossipcop,Naive Bayes,20709,0.236,0.2848,0.7706,0.0911,0.1629,0.2693,4457,429,14382,1441
+A. Full-article model,FakeNewsNet-Politifact,SVM,977,0.437,0.5844,0.7727,0.3709,0.5012,0.5725,367,60,346,204
+A. Full-article model,FakeNewsNet-Gossipcop,SVM,20709,0.236,0.3384,0.785,0.1846,0.2989,0.3363,4086,800,12902,2921
+B. Headline-only model,ISOT test (same dataset),Logistic Regression,7766,0.461,0.9386,0.9249,0.9644,0.9442,0.9379,3252,328,149,4037
+B. Headline-only model,FakeNewsNet-Politifact,Logistic Regression,977,0.437,0.6592,0.721,0.6436,0.6801,0.6577,290,137,196,354
+B. Headline-only model,FakeNewsNet-Gossipcop,Logistic Regression,20709,0.236,0.4669,0.76,0.4418,0.5588,0.4427,2678,2208,8832,6991
+B. Headline-only model,ISOT test (same dataset),Naive Bayes,7766,0.461,0.9388,0.9432,0.9434,0.9433,0.9385,3342,238,237,3949
+B. Headline-only model,FakeNewsNet-Politifact,Naive Bayes,977,0.437,0.6172,0.7366,0.4982,0.5944,0.616,329,98,276,274
+B. Headline-only model,FakeNewsNet-Gossipcop,Naive Bayes,20709,0.236,0.3153,0.752,0.155,0.2571,0.3111,4077,809,13370,2453
+B. Headline-only model,ISOT test (same dataset),SVM,7766,0.461,0.9448,0.944,0.9541,0.949,0.9444,3343,237,192,3994
+B. Headline-only model,FakeNewsNet-Politifact,SVM,977,0.437,0.6745,0.7417,0.6473,0.6913,0.6736,303,124,194,356
+B. Headline-only model,FakeNewsNet-Gossipcop,SVM,20709,0.236,0.4395,0.7714,0.3787,0.508,0.4284,3110,1776,9831,5992

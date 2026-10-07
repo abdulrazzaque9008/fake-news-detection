@@ -17,6 +17,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
+from sklearn.metrics import confusion_matrix
 
 from data_utils import RESULTS_DIR, prepare_dataset, split_data
 from model_utils import (
@@ -81,6 +82,22 @@ def plot_comparison(table, file_path):
     plt.close(fig)
 
 
+def save_confusion_matrices(matrices):
+    """Save confusion-matrix counts as a table (used by the web app's charts).
+
+    matrices: {model name: 2x2 array}, rows = actual Fake/Real, columns = predicted Fake/Real
+    """
+    labels = ["Fake", "Real"]
+    rows = [
+        {"Algorithm": name, "Actual": labels[i], "Predicted": labels[j], "Count": int(cm[i][j])}
+        for name, cm in matrices.items()
+        for i in range(2)
+        for j in range(2)
+    ]
+    RESULTS_DIR.mkdir(exist_ok=True)
+    pd.DataFrame(rows).to_csv(RESULTS_DIR / "confusion_matrices.csv", index=False)
+
+
 def save_results(all_results):
     """Write every result file into the results/ folder."""
     RESULTS_DIR.mkdir(exist_ok=True)
@@ -102,6 +119,7 @@ def save_results(all_results):
         )
 
     plot_comparison(table, RESULTS_DIR / "model_comparison.png")
+    save_confusion_matrices({r["Algorithm"]: r["confusion_matrix"] for r in all_results})
     return table
 
 
@@ -125,10 +143,14 @@ if __name__ == "__main__":
     X_test = vectorizer.transform(text_test)
 
     print("\nRe-evaluating the SAVED models on the test set:")
+    matrices = {}
     for name, model in load_models().items():
         predictions = model.predict(X_test)
         accuracy = (predictions == y_test.to_numpy()).mean()
+        matrices[name] = confusion_matrix(y_test, predictions)
         print(f"  {name:<20} accuracy = {accuracy * 100:.2f} %")
+    save_confusion_matrices(matrices)
+    print("Confusion matrices saved to results/confusion_matrices.csv")
 
     saved = pd.read_csv(RESULTS_DIR / "model_comparison.csv")
     print("\nResults saved during training (results/model_comparison.csv):")

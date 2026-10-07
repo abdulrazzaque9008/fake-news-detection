@@ -1,0 +1,12 @@
+# Dark theme for the web app (read by "streamlit run app.py" from the project folder)
+[theme]
+base = "dark"
+primaryColor = "#6366F1"
+backgroundColor = "#0B0F19"
+secondaryBackgroundColor = "#111827"
+textColor = "#E2E8F0"
+font = "sans serif"
+
+[client]
+# Hide developer-only menu items (e.g. "Deploy") for a cleaner demo
+toolbarMode = "minimal"

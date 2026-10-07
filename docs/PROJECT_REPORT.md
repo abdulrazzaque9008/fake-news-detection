@@ -307,10 +307,10 @@ Figures: `results/top_words_logistic_regression.png`, `results/top_words_naive_b
 `app.py` (Streamlit) loads the saved TF-IDF vectorizer and three models (`@st.cache_resource`)
 and provides:
 
-1. **Home**: summary and headline results.
+1. **Overview**: hero section, headline KPIs, visual ML pipeline and links to every page.
 2. **Model Comparison**: metrics table, comparison chart, confusion matrices, ablation table.
-3. **Fake News Prediction**: title and text input, model selection, "Predict News" button;
-   output "Model prediction: FAKE/REAL", class probabilities (LR, NB) or decision score
+3. **Fake News Prediction**: headline and text input, model selection, "Analyze Article" button;
+   output "POTENTIALLY FAKE" / "LIKELY REAL" with a confidence ring, class probabilities (LR, NB) or decision score
    (SVM), a warning for texts with few known words, and the words that pushed the prediction
    towards each class.
 4. **Explainability**: top-word charts with interpretation and limitations.
@@ -318,7 +318,8 @@ and provides:
 6. **About Project**.
 
 The application never retrains and uses the same `build_content()` preprocessing as
-training. The wording deliberately says "model prediction", not "this article is fake".
+training. The wording is deliberately hedged ("Potentially fake", "Likely real", "Model
+prediction") and never claims that an article is definitely fake or true.
 
 ## 16. Limitations
 

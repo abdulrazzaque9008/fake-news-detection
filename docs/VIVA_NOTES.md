@@ -422,7 +422,7 @@ Actual Real            43 (FN)      4143 (TP)
 ### 10.3 Streamlit
 - **What?** A Python library that turns a Python script into a web app (no HTML/JS needed).
 - **Where?** `app.py`; run with `streamlit run app.py`.
-- **Features:** Home, Model Comparison, Fake News Prediction, Explainability, Cross-Dataset
+- **Features:** Overview, Model Comparison, Fake News Prediction, Explainability, Cross-Dataset
   Evaluation, About.
 - `@st.cache_resource` loads the models once instead of on every click.
 - **Viva Q:** How does the app make sure the input is processed like the training data?

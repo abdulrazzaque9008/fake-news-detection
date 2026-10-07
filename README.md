@@ -49,7 +49,7 @@ headlines), downloaded automatically into `dataset/FakeNewsNet/` by
 `src/cross_dataset_evaluation.py`.
 
 ## 4. Technologies used
-Python 3 · pandas · NumPy · scikit-learn · matplotlib · seaborn · joblib · Streamlit
+Python 3 · pandas · NumPy · scikit-learn · matplotlib · seaborn · joblib · Streamlit · Plotly
 
 ## 5. ML algorithms
 | Algorithm | scikit-learn class | Why |
@@ -87,7 +87,9 @@ Model saving (joblib)  →  Streamlit web app  (loads saved models, no retrainin
 ### Folder structure
 ```
 ML FAKE NEWS/
-├── app.py                         Streamlit web application
+├── app.py                         Streamlit web application (entry point)
+├── .streamlit/config.toml         dark theme for the web app
+├── ui/                            web-app front end (theme, components, charts, pages)
 ├── requirements.txt
 ├── README.md
 ├── dataset/
@@ -256,19 +258,40 @@ appear only in Reuters world news).
 ![Top words - Logistic Regression](results/top_words_logistic_regression.png)
 
 ## 15. Streamlit application
-`streamlit run app.py` opens a web app with six pages:
+`streamlit run app.py` opens a dark, dashboard-style web app (custom theme in
+`.streamlit/config.toml`, interactive Plotly charts) with a sidebar menu in three sections:
 
-* **Home**: project summary and headline results
-* **Model Comparison**: metrics table, comparison chart, confusion matrices, ablation table
-* **Fake News Prediction**: enter a title and text, choose a model, click **Predict News**.
-  Shows *"Model prediction: FAKE/REAL"*, probabilities (Logistic Regression, Naive Bayes)
-  or the decision score (SVM, which has no probabilities), and the words in the article
-  that pushed the prediction each way
-* **Explainability**: top-word charts per model with interpretation and limitations
-* **Cross-Dataset Evaluation**: FakeNewsNet results
-* **About Project**
+| Section | Page | What it shows |
+|---|---|---|
+| Dashboard | **Overview** | Hero, headline KPIs (articles, models, best accuracy, best model), the 6-step ML pipeline, links to every page |
+| Dashboard | **Model Comparison** | Best-model banner, one scorecard per model, tabs with metric/accuracy/error charts, interactive confusion matrices, training/prediction time, ablation study, data table with CSV download |
+| Analysis | **Fake News Prediction** | Headline + article input with word/character count, example articles, model choice, **Analyze Article** / **Clear**. The result card shows *POTENTIALLY FAKE* / *LIKELY REAL*, a confidence ring (probability for LR and NB; SVM shows its decision score because it has no probability), model used and processing time, plus the most influential words and the article with those words highlighted |
+| Analysis | **Explainability** | Explanation of the latest prediction (re-run it with another model in one click) and the global top-20 words per class for each model |
+| Research | **Cross-Dataset Evaluation** | Test-set cards, accuracy vs. majority baseline, precision/recall/F1/macro-F1 table, confusion matrix per test set and model, and a key finding computed from the results |
+| Research | **About Project** | Architecture diagram and project documentation (problem, objectives, dataset, models, features, evaluation, limitations, future scope) |
 
-The app loads the saved models from `models/`; it never retrains.
+| Overview | Fake News Prediction |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Prediction](docs/screenshots/prediction.png) |
+| **Model Comparison** | **Cross-Dataset Evaluation** |
+| ![Model comparison](docs/screenshots/model_comparison.png) | ![Cross-dataset](docs/screenshots/cross_dataset.png) |
+
+Every number in the app is read from `results/` or computed by the saved models; nothing is
+hard-coded. The app loads the saved models from `models/` once (cached) and never retrains.
+Inputs and the latest result are kept when you switch pages.
+
+Front-end code layout (the ML code in `src/` is used unchanged):
+
+```
+app.py               page setup, sidebar navigation
+.streamlit/config.toml   dark theme
+ui/theme.py          colours + global CSS
+ui/components.py     reusable cards, headers, result card, tables
+ui/charts.py         Plotly charts
+ui/data.py           cached access to results/ and the trained models (calls src/)
+ui/navigation.py     page registry for buttons/links between pages
+ui/views/            one module per page (overview, comparison, prediction, ...)
+```
 
 ## 16. Installation
 ```bash
@@ -296,9 +319,14 @@ python src/pipeline_ablation.py
 python src/evaluate_models.py
 python src/predict_news.py --title "Some headline" --text "Some article text"
 
-# 5. Web app
+# 5. Web app (opens http://localhost:8501)
 streamlit run app.py
 ```
+
+If you trained the models before the redesigned app existed, run
+`python src/evaluate_models.py` once: it writes `results/confusion_matrices.csv` (used by the
+app's confusion-matrix charts) from the saved models without retraining. Re-run
+`python src/cross_dataset_evaluation.py` to add the cross-dataset confusion-matrix counts.
 
 The step-by-step learning scripts (`check_dataset.py` … `svm.py`) can each be run on their
 own in the same way, e.g. `python src/naive_bayes.py`.
