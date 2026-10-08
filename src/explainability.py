@@ -3,9 +3,10 @@ STEP 11 - Explainability: which words push each model towards Fake or Real?
 
     python src/explainability.py      (run train_all_models.py first)
 
-All three models are LINEAR over TF-IDF features: each vocabulary word has one
-weight. A large positive weight pushes a prediction towards "Real", a large
-negative weight pushes it towards "Fake". Sorting the weights shows which words
+All three models are LINEAR over TF-IDF features: each vocabulary word (or word
+pair, since the tuned TF-IDF also uses bigrams) has one weight. A large positive
+weight pushes a prediction towards "Real", a large negative weight pushes it
+towards "Fake". Sorting the weights shows which words
 the model relies on most.
 
 IMPORTANT LIMITATION: a word with a strong "Fake" weight does NOT make an
@@ -31,7 +32,6 @@ from model_utils import (
     FAKE_COLOR,
     REAL_COLOR,
     load_models,
-    load_vectorizer,
     models_are_saved,
     top_words,
 )
@@ -67,12 +67,11 @@ def main():
     if not models_are_saved():
         raise SystemExit("No saved models found. Run:  python src/train_all_models.py")
 
-    vectorizer = load_vectorizer()
     RESULTS_DIR.mkdir(exist_ok=True)
     rows = []
 
     for name, model in load_models().items():
-        fake_words, real_words = top_words(model, vectorizer, TOP_N)
+        fake_words, real_words = top_words(model, TOP_N)
 
         print(f"\n{name}")
         print("  Top FAKE words:", ", ".join(w for w, _ in fake_words))

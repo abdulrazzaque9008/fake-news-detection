@@ -28,31 +28,27 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 
-import logistic_regression
-import naive_bayes
-import svm
 from data_utils import (
     PROJECT_ROOT,
     RESULTS_DIR,
     build_content,
-    create_vectorizer,
     prepare_dataset,
-    split_data,
+    split_frame,
 )
-from model_utils import MODEL_COLORS, load_models, load_vectorizer, models_are_saved
+from model_utils import MODEL_COLORS, load_models, models_are_saved
+from pipelines import MODEL_MODULES, build_pipeline, tuned_spec
 
 FAKENEWSNET_DIR = PROJECT_ROOT / "dataset" / "FakeNewsNet"
 FAKENEWSNET_URL = "https://raw.githubusercontent.com/KaiDMML/FakeNewsNet/master/dataset/{}.csv"
 SUBSETS = ["politifact", "gossipcop"]
-
-BUILDERS = {
-    "Logistic Regression": logistic_regression.build_model,
-    "Naive Bayes": naive_bayes.build_model,
-    "SVM": svm.build_model,
-}
-
 
 def download_fakenewsnet():
     FAKENEWSNET_DIR.mkdir(parents=True, exist_ok=True)
@@ -81,6 +77,8 @@ def load_fakenewsnet(subset):
 
 def score(model, X, y_true, experiment, test_set, name):
     y_pred = model.predict(X)
+    # Confusion-matrix counts (Fake = 0 is "negative", Real = 1 is "positive")
+    (tn, fp), (fn, tp) = confusion_matrix(y_true, y_pred, labels=[0, 1])
     return {
         "Experiment": experiment,
         "Test set": test_set,
@@ -93,6 +91,7 @@ def score(model, X, y_true, experiment, test_set, name):
         "F1 Score": f1_score(y_true, y_pred, zero_division=0),
         # Macro F1 = average of Fake-F1 and Real-F1: fairer when classes are unbalanced
         "Macro F1": f1_score(y_true, y_pred, average="macro", zero_division=0),
+        "TN": int(tn), "FP": int(fp), "FN": int(fn), "TP": int(tp),
     }
 
 
@@ -101,7 +100,7 @@ def plot_accuracy(table, file_path):
     test_sets = list(dict.fromkeys(data["Test set"]))
     fig, ax = plt.subplots(figsize=(9, 4.2))
     width = 0.26
-    for i, name in enumerate(BUILDERS):
+    for i, name in enumerate(MODEL_MODULES):
         values = [
             data[(data["Test set"] == t) & (data["Algorithm"] == name)]["Accuracy"].iloc[0] * 100
             for t in test_sets
@@ -136,31 +135,26 @@ def main():
 
     rows = []
 
-    # A. Saved full-article models on external headlines
-    vectorizer = load_vectorizer()
+    # The pipelines take raw articles; FakeNewsNet only has headlines, so the body text is empty
+    def headlines(frame):
+        return pd.DataFrame({"title": frame["title"].to_numpy(), "text": ""})
+
+    # A. Saved full-article pipelines (trained on ISOT title + text) on external headlines
     for name, model in load_models().items():
         for test_set, data in external.items():
-            X = vectorizer.transform(data["content"])
-            rows.append(score(model, X, data["label"], "A. Full-article model", test_set, name))
+            rows.append(score(model, headlines(data), data["label"], "A. Full-article model", test_set, name))
 
-    # B. Headline-only models trained on the SAME ISOT training articles
+    # B. Headline-only models: the same tuned pipelines, re-fitted on the SAME ISOT
+    #    training articles but using only their headlines
     isot = prepare_dataset(verbose=False)
-    text_train, text_test, y_train, y_test = split_data(isot)
-    isot_titles = [build_content(t, "") for t in isot["title"]]
-    isot["title_content"] = isot_titles
-    title_train = isot.loc[text_train.index, "title_content"]
-    title_test = isot.loc[text_test.index, "title_content"]
+    train, test = split_frame(isot)
+    test_sets = {"ISOT test (same dataset)": (headlines(test), test["label"])}
+    test_sets.update({k: (headlines(d), d["label"]) for k, d in external.items()})
 
-    title_vectorizer = create_vectorizer()
-    X_train = title_vectorizer.fit_transform(title_train)
-    test_sets = {"ISOT test (same dataset)": (title_test, y_test)}
-    test_sets.update({k: (d["content"], d["label"]) for k, d in external.items()})
-
-    for name, build_model in BUILDERS.items():
-        model = build_model().fit(X_train, y_train)
-        for test_set, (texts, labels) in test_sets.items():
-            X = title_vectorizer.transform(texts)
-            rows.append(score(model, X, labels, "B. Headline-only model", test_set, name))
+    for name in MODEL_MODULES:
+        model = build_pipeline(name, tuned_spec(name)[0]).fit(headlines(train), train["label"])
+        for test_set, (articles, labels) in test_sets.items():
+            rows.append(score(model, articles, labels, "B. Headline-only model", test_set, name))
 
     table = pd.DataFrame(rows)
     RESULTS_DIR.mkdir(exist_ok=True)

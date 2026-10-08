@@ -17,23 +17,22 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
+from sklearn.metrics import confusion_matrix
 
-from data_utils import RESULTS_DIR, prepare_dataset, split_data
+from data_utils import RESULTS_DIR, prepare_dataset, split_frame
 from model_utils import (
     MODEL_COLORS,
     load_models,
-    load_vectorizer,
     models_are_saved,
     plot_confusion_matrix,
-    train_and_evaluate,
 )
 
 METRICS = ["Accuracy", "Precision", "Recall", "F1 Score"]
 
 
 def comparison_table(all_results):
-    columns = ["Algorithm"] + METRICS + ["Training Time (s)", "Prediction Time (s)"]
-    return pd.DataFrame([{c: r[c] for c in columns} for r in all_results])
+    columns = ["Algorithm"] + METRICS + ["Model Fit Time (s)", "Training Time (s)", "Prediction Time (s)"]
+    return pd.DataFrame([{c: r[c] for c in columns if c in r} for r in all_results])
 
 
 def plot_comparison(table, file_path):
@@ -81,6 +80,22 @@ def plot_comparison(table, file_path):
     plt.close(fig)
 
 
+def save_confusion_matrices(matrices):
+    """Save confusion-matrix counts as a table (used by the web app's charts).
+
+    matrices: {model name: 2x2 array}, rows = actual Fake/Real, columns = predicted Fake/Real
+    """
+    labels = ["Fake", "Real"]
+    rows = [
+        {"Algorithm": name, "Actual": labels[i], "Predicted": labels[j], "Count": int(cm[i][j])}
+        for name, cm in matrices.items()
+        for i in range(2)
+        for j in range(2)
+    ]
+    RESULTS_DIR.mkdir(exist_ok=True)
+    pd.DataFrame(rows).to_csv(RESULTS_DIR / "confusion_matrices.csv", index=False)
+
+
 def save_results(all_results):
     """Write every result file into the results/ folder."""
     RESULTS_DIR.mkdir(exist_ok=True)
@@ -102,6 +117,7 @@ def save_results(all_results):
         )
 
     plot_comparison(table, RESULTS_DIR / "model_comparison.png")
+    save_confusion_matrices({r["Algorithm"]: r["confusion_matrix"] for r in all_results})
     return table
 
 
@@ -119,16 +135,18 @@ if __name__ == "__main__":
         raise SystemExit("No saved models found. Run:  python src/train_all_models.py")
 
     data = prepare_dataset()
-    _, text_test, _, y_test = split_data(data)
+    _, test = split_frame(data)
+    X_test, y_test = test[["title", "text"]], test["label"]
 
-    vectorizer = load_vectorizer()
-    X_test = vectorizer.transform(text_test)
-
-    print("\nRe-evaluating the SAVED models on the test set:")
+    print("\nRe-evaluating the SAVED pipelines (raw title + text in, prediction out) on the test set:")
+    matrices = {}
     for name, model in load_models().items():
         predictions = model.predict(X_test)
         accuracy = (predictions == y_test.to_numpy()).mean()
+        matrices[name] = confusion_matrix(y_test, predictions)
         print(f"  {name:<20} accuracy = {accuracy * 100:.2f} %")
+    save_confusion_matrices(matrices)
+    print("Confusion matrices saved to results/confusion_matrices.csv")
 
     saved = pd.read_csv(RESULTS_DIR / "model_comparison.csv")
     print("\nResults saved during training (results/model_comparison.csv):")

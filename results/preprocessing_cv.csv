@@ -1,0 +1,7 @@
+Variant,Algorithm,CV F1 mean,CV F1 std,Articles with 'pic twitter com' junk
+V0 original cleaning,Logistic Regression,0.97948,0.00162,2682
+V0 original cleaning,SVM,0.98585,0.00188,2682
+V1 + improved URL removal,Logistic Regression,0.97926,0.00184,0
+V1 + improved URL removal,SVM,0.98587,0.00166,0
+V2 + photo-credit removal,Logistic Regression,0.97751,0.00162,0
+V2 + photo-credit removal,SVM,0.9845,0.00177,0

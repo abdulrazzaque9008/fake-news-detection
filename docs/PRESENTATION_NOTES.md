@@ -1,4 +1,4 @@
-# Presentation Notes (12 slides)
+# Presentation Notes (13 slides)
 
 All numbers are from the project's actual runs (`results/`). Charts to paste into the slides
 are in the `results/` folder. "Say" = what to speak; keep slides short and talk around them.
@@ -39,10 +39,11 @@ explains their decisions, and tests whether they work on news from other sources
 ## Slide 4: Objectives
 1. Build a clean, leakage-free text-classification pipeline.
 2. Train and fairly compare Logistic Regression, Naive Bayes and Linear SVM.
-3. Evaluate with Accuracy, Precision, Recall, F1, Confusion Matrix and training time.
-4. Explain predictions using word importance.
-5. Evaluate on a second dataset (FakeNewsNet).
-6. Deploy as a Streamlit web application.
+3. Tune TF-IDF and every model with cross-validation (training set only).
+4. Evaluate with Accuracy, Precision, Recall, F1, Confusion Matrix and training time.
+5. Explain predictions using word importance.
+6. Evaluate on a second dataset (FakeNewsNet).
+7. Deploy as a Streamlit web application.
 
 ---
 
@@ -52,108 +53,129 @@ explains their decisions, and tests whether they work on news from other sources
 | | Fake | Real | Total |
 |---|---|---|---|
 | Original | 23,481 | 21,417 | 44,898 |
-| After cleaning & removing duplicates | 17,900 | 20,926 | 38,826 |
+| After cleaning, removing duplicates & near-duplicates | 17,765 | 20,803 | 38,568 |
 
 - Columns: title, text, subject, date · Years 2016-2017 · Labels Fake = 0, Real = 1
 - Real = Reuters articles; Fake = articles from unreliable websites
-- Found **6,063 duplicates** and a **"(Reuters)" tag in 99.2% of real articles**: both removed
-- Second dataset: **FakeNewsNet** headlines (PolitiFact 977, GossipCop 20,709)
+- Found **6,063 duplicates**, **258 near-duplicates** (1% of test articles had a twin in
+  training) and a **"(Reuters)" tag in 99.2% of real articles**: all removed
+- Second dataset: **FakeNewsNet** headlines (PolitiFact 971, GossipCop 20,706)
 
 ---
 
 ## Slide 6: Methodology
 ```
-ISOT → Labels → Combine → Clean text → Remove duplicates
-→ 80/20 stratified split → TF-IDF (fit on train only, 50,000 words)
-→ LR / NB / SVM → Evaluate → Compare → Explain → Save (joblib) → Streamlit
+ISOT → Labels → Combine → Clean text → Remove duplicates + near-duplicates
+→ 80/20 stratified split
+→ 5-fold cross-validation on the TRAINING set: tune TF-IDF + model
+→ final pipeline per model: cleaning → TF-IDF (word pairs) → classifier
+→ evaluate ONCE on the test set → Explain → Save pipeline (joblib) → Streamlit
 ```
-- Preprocessing: lowercase, remove URLs, HTML, numbers/symbols, "(Reuters)" tag
+- Preprocessing: lowercase, remove URLs (incl. pic.twitter.com), HTML, symbols, "(Reuters)" tag
 - TF-IDF: word importance = frequent in this article × rare overall
-- **No data leakage:** split first, then fit TF-IDF only on training text
-- Same split + same features for all models → fair comparison
+- **No data leakage:** TF-IDF inside the pipeline → fitted on training folds only; test set
+  never used for any choice
 
 ---
 
 ## Slide 7: Algorithms
-| Algorithm | Idea | Setting |
+| Algorithm | Idea | Tuned setting |
 |---|---|---|
-| Logistic Regression | weighted sum of word scores → sigmoid → probability | `max_iter=1000` |
-| Multinomial Naive Bayes | Bayes' theorem with word frequencies, assumes words independent | `alpha=1.0` |
-| Linear SVM | widest-margin boundary between classes | `LinearSVC(C=1.0)` |
+| Logistic Regression | weighted sum of word scores → sigmoid → probability | `C = 1000` |
+| Multinomial Naive Bayes | Bayes' theorem with word frequencies, assumes words independent | `alpha = 0.0001` |
+| Linear SVM | widest-margin boundary between classes | `LinearSVC(C = 9)` |
 
-**Say:** "We used LinearSVC instead of kernel SVM because text data with 50,000 features is
-almost linearly separable and LinearSVC trains in under a second, while a kernel SVM would
-be very slow on 31,000 articles."
+**Say:** "We used LinearSVC instead of kernel SVM because text data with tens of thousands of
+features is almost linearly separable and LinearSVC trains in about a second, while a kernel
+SVM would be very slow on 31,000 articles."
 
 ---
 
-## Slide 8: Results
-Test set: 7,766 articles
+## Slide 8: Optimisation (cross-validation + hyperparameter tuning)
+5-fold stratified CV on 30,854 training articles; 17 TF-IDF settings × model grids.
 
-| Algorithm | Accuracy | Precision | Recall | F1 | Train time |
+| Model | CV F1 original | CV F1 tuned | Tuned setting |
+|---|---|---|---|
+| Logistic Regression | 97.88% | **99.21%** | C = 1000 |
+| Naive Bayes | 93.86% | **96.43%** | alpha = 0.0001 |
+| Linear SVM | 98.58% | **99.40%** | C = 9 |
+
+- Biggest gain: **word pairs (bigrams)** + sublinear TF + tuned `C` / `alpha`
+- Grid extended automatically when the best value was at the edge of the grid
+- Test set never used for any choice
+- Chart: app → Model Comparison → Optimization tab
+
+---
+
+## Slide 9: Results
+Test set: 7,714 articles (used once, after all choices)
+
+| Algorithm | Accuracy | Precision | Recall | F1 | Before tuning (acc.) |
 |---|---|---|---|---|---|
-| Logistic Regression | 97.72% | 97.33% | 98.47% | 97.90% | 0.80 s |
-| Naive Bayes | 93.57% | 93.18% | 95.03% | 94.10% | 0.04 s |
-| **Linear SVM** | **98.54%** | **98.34%** | **98.97%** | **98.65%** | 0.46 s |
+| Logistic Regression | 99.03% | 98.81% | 99.40% | 99.10% | 97.90% |
+| Naive Bayes | 96.45% | 96.69% | 96.73% | 96.71% | 93.79% |
+| **Linear SVM** | **99.38%** | **99.28%** | **99.57%** | **99.42%** | 98.68% |
 
 - Images: `results/model_comparison.png`, `results/confusion_matrix_svm.png`
-- SVM confusion matrix: 3,510 fake ✔, 4,143 real ✔, 70 fake → real ✘, 43 real → fake ✘
-- **Best: Linear SVM. Fastest: Naive Bayes.**
-- Honest-evaluation note: the fixes (dedup + Reuters removal) lowered SVM from 99.53% to 98.54%.
+- SVM confusion matrix: 3,523 fake ✔, 4,143 real ✔, 30 fake → real ✘, 18 real → fake ✘
+- **Best: Linear SVM** (also best in cross-validation: 99.40% ± 0.06). **Fastest: Naive Bayes.**
+- Test F1 (99.42%) ≈ CV F1 (99.40%) → no overfitting to the tuning. Not 100%, and not forced.
 
 ---
 
-## Slide 9: Explainability
-- Linear models → one weight per word → top words per class
-- Image: `results/top_words_logistic_regression.png`
+## Slide 10: Explainability
+- Linear models → one weight per word / word pair → top terms per class
+- Image: `results/top_words_svm.png`
 
 | Pushes to FAKE | Pushes to REAL |
 |---|---|
-| video, just, image, featured, gop, read, getty, watch, breaking | said, wednesday, tuesday, thursday, friday, minister, spokesman, statement |
+| via, video, read more, breaking, featured image, watch, gop | said, said on, president donald, on tuesday, on wednesday, republican |
 
 - The models learned **writing style** (Reuters: "said on Tuesday"; blogs: "Watch the video",
-  "Featured image via Getty Images")
+  "Featured image via Getty Images"), and word pairs make this even easier
 - ⚠ Correlation, not causation: a word does not make an article fake
 
 ---
 
-## Slide 10: Cross-Dataset Evaluation + Streamlit Demo
-**Cross-dataset (headline-only models, accuracy):**
+## Slide 11: Cross-Dataset Evaluation + Streamlit Demo
+**Cross-dataset (tuned headline-only models, accuracy):**
 
 | ISOT test | PolitiFact | GossipCop |
 |---|---|---|
-| 93.9-94.5% | 61.7-67.5% | 31.5-46.7% (baseline 76.4%) |
+| 93.4-95.6% | 59.9-64.1% | 32.2-37.8% (baseline 76.4%) |
 
 - Image: `results/cross_dataset_accuracy.png`
-- **Key finding:** high in-dataset accuracy does not transfer to other news sources.
+- **Key finding:** high in-dataset accuracy does not transfer to other news sources, and
+  tuning for ISOT did not improve the transfer (SVM PolitiFact 67.5% → 63.0%).
 
 **Live demo (`streamlit run app.py`):**
-1. Model Comparison page
-2. Prediction page → "Example 2 - sensational blog style" → Predict → **FAKE** + words
-3. Same page → "Example 1 - news-agency style" → **REAL**
+1. Model Comparison page → Optimization tab
+2. Prediction page → "Example 2 · sensational blog style" → Analyze → **FAKE** + words
+3. Same page → "Example 1 · news-agency style" → **REAL**
 4. Explainability page
 
 ---
 
-## Slide 11: Limitations
+## Slide 12: Limitations
 - Predicts *resemblance* to training data; **does not verify facts**
 - All real ISOT articles come from one source (Reuters) → style bias
-- Large accuracy drop on other datasets
+- Large accuracy drop on other datasets; tuning optimised ISOT, not generalisation
 - 2016-2017 US-politics news; English only
-- TF-IDF ignores word order and context; default hyper-parameters
+- TF-IDF (even with word pairs) ignores longer context and sarcasm
 - Naive Bayes probabilities are extreme; SVM gives no probability
 
 ---
 
-## Slide 12: Future Scope & Conclusion
-**Future scope:** train on multiple datasets · hyper-parameter tuning · n-grams ·
-BERT / transformers · LIME / SHAP · source credibility & social-context features ·
-multilingual support · cloud deployment
+## Slide 13: Future Scope & Conclusion
+**Future scope:** train on multiple datasets with leave-one-dataset-out validation ·
+remove more source boilerplate · BERT / transformers · LIME / SHAP · source credibility &
+social-context features · multilingual support · cloud deployment
 
 **Conclusion:**
-- Linear SVM gave the best results (98.54% accuracy, 98.65% F1) on ISOT.
-- Careful preprocessing (dedup, removing the Reuters shortcut, leakage-free TF-IDF) gives a
-  more honest evaluation.
+- After cross-validated tuning, Linear SVM gave the best results: 99.38% accuracy, 99.42% F1
+  on ISOT (from 98.68%).
+- Careful preprocessing (dedup + near-dup removal, removing the Reuters shortcut,
+  leakage-free TF-IDF, tuning on training data only) gives an honest evaluation.
 - Explainability and cross-dataset testing show that the models mostly learn source style,
   so fake news detection needs diverse training data and should support, not replace,
   human fact-checking.

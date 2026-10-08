@@ -1,2 +1,2 @@
-Articles used,Training articles,Testing articles,TF-IDF features
-38826,31060,7766,50000
+Articles used,Training articles,Testing articles,Near-duplicates removed,TF-IDF features,Best model
+38568,30854,7714,258,50000,SVM

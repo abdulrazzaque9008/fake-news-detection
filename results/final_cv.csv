@@ -1,0 +1,4 @@
+Algorithm,Settings,CV Accuracy,CV Precision,CV Recall,CV F1,CV F1 std
+Logistic Regression,"ngrams=(1, 2) | max_features=50000 | stop_words=None | sublinear_tf=True | min_df=2 | C=1000.0",0.99148,0.98954,0.99471,0.99212,0.00112
+Naive Bayes,"ngrams=(1, 2) | max_features=200000 | stop_words=english | sublinear_tf=True | min_df=2 | alpha=0.0001",0.96166,0.96815,0.96052,0.96432,0.00353
+SVM,"ngrams=(1, 2) | max_features=50000 | stop_words=None | sublinear_tf=True | min_df=2 | C=9.0",0.99349,0.99198,0.99597,0.99397,0.00056
