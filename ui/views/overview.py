@@ -57,7 +57,7 @@ def render():
             {"value": f"{int(summary['Articles used']):,}", "label": "Articles Analyzed", "icon": "database",
              "tone": "primary", "hint": "after cleaning"},
             {"value": str(len(table)), "label": "ML Models", "icon": "cpu", "tone": "cyan",
-             "hint": "same split & features"},
+             "hint": "tuned with 5-fold CV"},
             {"value": f"{best['Accuracy'] * 100:.2f}%", "label": "Best Test Accuracy", "icon": "target",
              "tone": "success", "hint": f"{int(summary['Testing articles']):,} test articles"},
             {"value": display_name(best["Algorithm"]), "label": "Best Performing Model", "icon": "trophy",

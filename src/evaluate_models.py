@@ -31,8 +31,8 @@ METRICS = ["Accuracy", "Precision", "Recall", "F1 Score"]
 
 
 def comparison_table(all_results):
-    columns = ["Algorithm"] + METRICS + ["Training Time (s)", "Prediction Time (s)"]
-    return pd.DataFrame([{c: r[c] for c in columns} for r in all_results])
+    columns = ["Algorithm"] + METRICS + ["Model Fit Time (s)", "Training Time (s)", "Prediction Time (s)"]
+    return pd.DataFrame([{c: r[c] for c in columns if c in r} for r in all_results])
 
 
 def plot_comparison(table, file_path):

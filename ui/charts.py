@@ -256,6 +256,7 @@ def svd_cv_chart(df):
             hovertemplate=f"<b>{display_name(name)}</b><br>%{{x}}<br>CV F1 %{{y:.2f}}%<extra></extra>",
         ))
     fig.update_layout(scattermode="group", scattergap=0.55)
-    fig.update_yaxes(ticksuffix="%", title_text="5-fold CV F1 (training set)")
+    low = (data["CV F1"] - data["CV F1 std"]).min() * 100
+    fig.update_yaxes(range=[low - 2, 100.5], ticksuffix="%", title_text="5-fold CV F1 (training set)")
     fig.update_xaxes(showgrid=False)
     return _style(fig, height=380, title="Original vs tuned TF-IDF vs TF-IDF + TruncatedSVD")

@@ -172,7 +172,9 @@ def render_best_banner(row):
 def render_model_cards(table, best_name):
     """One card per model. A small TOP tag marks the best value of each metric."""
     best_values = {m: table[m].max() for m in CARD_METRICS}
-    fastest = table["Training Time (s)"].min()
+    time_col = "Model Fit Time (s)" if "Model Fit Time (s)" in table else "Training Time (s)"
+    time_label = "Model fit time" if time_col == "Model Fit Time (s)" else "Training time"
+    fastest = table[time_col].min()
     cards = []
     for i, row in enumerate(table.to_dict("records")):
         name = row["Algorithm"]
@@ -180,9 +182,9 @@ def render_model_cards(table, best_name):
         for m in CARD_METRICS:
             tag = '<span class="fx-top">TOP</span>' if row[m] == best_values[m] else ""
             rows += f'<div class="fx-metric-row"><span>{m}</span><span>{tag}<b>{pct(row[m])}</b></span></div>'
-        time_tag = '<span class="fx-top">FASTEST</span>' if row["Training Time (s)"] == fastest else ""
-        rows += (f'<div class="fx-metric-row"><span>Training time</span>'
-                 f'<span>{time_tag}<b>{row["Training Time (s)"]:.2f} s</b></span></div>')
+        time_tag = '<span class="fx-top">FASTEST</span>' if row[time_col] == fastest else ""
+        rows += (f'<div class="fx-metric-row"><span>{time_label}</span>'
+                 f'<span>{time_tag}<b>{row[time_col]:.2f} s</b></span></div>')
         best = name == best_name
         badge = '<span class="fx-badge">BEST</span>' if best else ""
         cards.append(

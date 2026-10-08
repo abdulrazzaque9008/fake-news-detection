@@ -11,6 +11,10 @@ What it does - using ONLY the 80% training set (the test set is never touched he
            the training set is cut into 5 parts; each part is used once for validation
            while TF-IDF + model are fitted on the other 4 parts.
 
+  Stage 1b If a model's best classifier setting is at the EDGE of its grid (e.g. the largest C
+           tried), the grid is extended in that direction (x3, x10) on that model's best
+           TF-IDF setting, so the optimum is not cut off by the grid limits.
+
   Stage 2  Dimensionality reduction. For each model's best TF-IDF setting we add
            TruncatedSVD (100 / 300 / 500 components) and cross-validate again.
 
@@ -75,17 +79,18 @@ def _key(params):
     return json.dumps({k: list(v) if isinstance(v, tuple) else v for k, v in sorted(params.items())})
 
 
-def _fit_classifiers(names, X_train, y_train, X_val, y_val, base_row):
+def _fit_classifiers(names, X_train, y_train, X_val, y_val, base_row, grids=None):
     rows = []
     for name in names:
-        for params in ParameterGrid(MODEL_MODULES[name].PARAM_GRID):
+        grid = (grids or {}).get(name, MODEL_MODULES[name].PARAM_GRID)
+        for params in ParameterGrid(grid):
             model = MODEL_MODULES[name].build_model(**params).fit(X_train, y_train)
             rows.append({**base_row, "model": name, "clf": _key(params),
                          **_scores(y_val, model.predict(X_val))})
     return rows
 
 
-def run_fold(tfidf_params, fold, train_idx, val_idx, texts, labels, names, svd=False):
+def run_fold(tfidf_params, fold, train_idx, val_idx, texts, labels, names, svd=False, grids=None):
     """Fit TF-IDF (and optionally SVD) on the training part of one fold, score all classifier settings."""
     vectorizer = create_vectorizer(**tfidf_params)
     X_train = vectorizer.fit_transform(texts[train_idx])     # fitted on the training folds only
@@ -94,7 +99,7 @@ def run_fold(tfidf_params, fold, train_idx, val_idx, texts, labels, names, svd=F
     base = {"tfidf": _key(tfidf_params), "fold": fold}
 
     if not svd:
-        return _fit_classifiers(names, X_train, y_train, X_val, y_val, {**base, "svd_components": 0})
+        return _fit_classifiers(names, X_train, y_train, X_val, y_val, {**base, "svd_components": 0}, grids)
 
     # One SVD with the largest size; its first k components approximate a k-component SVD
     # (components are sorted by importance), so all sizes are scored from a single fit.
@@ -110,6 +115,24 @@ def run_fold(tfidf_params, fold, train_idx, val_idx, texts, labels, names, svd=F
                 A_m, B_m = scaler.transform(A), scaler.transform(B)
             rows += _fit_classifiers([name], A_m, y_train, B_m, y_val, {**base, "svd_components": k})
     return rows
+
+
+def extended_grid(name, best_clf):
+    """Values beyond the grid edge for every parameter whose best value is the smallest/largest tried.
+
+    Returns a parameter grid (other parameters fixed at their best value), or None if
+    no best value lies on the edge of the grid.
+    """
+    grid, at_edge = {}, False
+    for param, values in MODEL_MODULES[name].PARAM_GRID.items():
+        best_value = best_clf[param]
+        if best_value == max(values):
+            grid[param], at_edge = [float(f"{best_value * 3:.3g}"), float(f"{best_value * 10:.3g}")], True
+        elif best_value == min(values):
+            grid[param], at_edge = [float(f"{best_value / 3:.3g}"), float(f"{best_value / 10:.3g}")], True
+        else:
+            grid[param] = [best_value]
+    return grid if at_edge else None
 
 
 def summarise(rows):
@@ -152,8 +175,26 @@ def main():
     tasks = [(cfg, f, tr, va) for cfg in TFIDF_GRID for f, (tr, va) in enumerate(folds)]
     results = Parallel(n_jobs=args.jobs, verbose=5)(
         delayed(run_fold)(cfg, f, tr, va, texts, labels, names) for cfg, f, tr, va in tasks)
-    stage1 = summarise([row for rows in results for row in rows])
+    stage1_rows = [row for rows in results for row in rows]
+    stage1 = summarise(stage1_rows)
     print(f"Stage 1 done in {(time.time() - start) / 60:.1f} min")
+
+    # ---------------- Stage 1b: extend the grid where the best value is at its edge ----------------
+    start = time.time()
+    extension = {}
+    for name in names:
+        best = best_row(stage1, name)
+        grid = extended_grid(name, json.loads(best["clf"]))
+        if grid:
+            extension.setdefault(best["tfidf"], {})[name] = grid
+            print(f"  {name}: best {best['clf']} is at the edge of the grid -> also trying {grid}")
+    if extension:
+        results = Parallel(n_jobs=args.jobs, verbose=5)(
+            delayed(run_fold)(_tfidf_from_json(json.loads(tfidf)), f, tr, va, texts, labels,
+                              list(grids), grids=grids)
+            for tfidf, grids in extension.items() for f, (tr, va) in enumerate(folds))
+        stage1 = summarise(stage1_rows + [row for rows in results for row in rows])
+    print(f"Stage 1b done in {(time.time() - start) / 60:.1f} min")
 
     # ---------------- Stage 2: + TruncatedSVD on each model's best TF-IDF ----------------
     start = time.time()

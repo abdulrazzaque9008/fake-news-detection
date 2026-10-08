@@ -66,7 +66,8 @@ def render():
          f"\"(Reuters)\" source tag. <b>TF-IDF</b> turns each article into {feature_description()} "
          "(English stop words removed), fitted on the training text only.</p>"),
         ("chart", "violet", "Evaluation Methodology",
-         "<p>Stratified 80/20 split with a fixed random seed; the same split and features for every model. "
+         "<p>Stratified 80/20 split with a fixed random seed. TF-IDF and model settings tuned with 5-fold "
+         "cross-validation on the training set only; the test set is used once at the end. "
          "Metrics: accuracy, precision, recall, F1, confusion matrix, training and prediction time, plus an "
          "ablation study and a cross-dataset evaluation.</p>"),
         ("shield", "warning", "Limitations",

@@ -22,7 +22,7 @@ def render():
     ui.render_page_header(
         "Analytics dashboard", "Model Comparison",
         "All three models use the same cleaned data, the same 80/20 train/test split and the same "
-        "TF-IDF features, so the comparison is fair.",
+        "tuning procedure (5-fold cross-validation on the training set), so the comparison is fair.",
     )
     table = comparison_table()
     if table is None:
@@ -79,12 +79,17 @@ def render():
     with tab_time:
         left, right = st.columns(2)
         with left:
-            charts.show(charts.time_bars(table, "Training Time (s)", "Training time"), key="cmp_train")
+            if "Model Fit Time (s)" in table:
+                charts.show(charts.time_bars(table, "Model Fit Time (s)", "Model fit time (classifier only)"),
+                            key="cmp_fit")
         with right:
-            charts.show(charts.time_bars(table, "Prediction Time (s)",
-                                         "Prediction time (whole test set)"), key="cmp_pred")
-        st.caption("Times were measured during training and depend on the computer; they vary slightly "
-                   "between runs.")
+            charts.show(charts.time_bars(table, "Training Time (s)",
+                                         "Full pipeline training (cleaning + TF-IDF + model)"), key="cmp_train")
+        charts.show(charts.time_bars(table, "Prediction Time (s)",
+                                     "Prediction time (whole test set, incl. cleaning + TF-IDF)"), key="cmp_pred")
+        st.caption("Model fit time compares the learning algorithms themselves. Full pipeline time also includes "
+                   "text cleaning and building the TF-IDF features, which dominate. Times depend on the computer "
+                   "and vary slightly between runs.")
 
     with tab_ablation:
         ablation = read_result("pipeline_ablation.csv")
@@ -100,7 +105,8 @@ def render():
     with tab_data:
         ui.render_table(
             table, percent_cols=PERCENT,
-            number_formats={"Training Time (s)": "{:.3f}", "Prediction Time (s)": "{:.4f}"},
+            number_formats={"Model Fit Time (s)": "{:.3f}", "Training Time (s)": "{:.2f}",
+                            "Prediction Time (s)": "{:.3f}"},
             highlight=best["Algorithm"],
         )
         st.download_button("Download results (CSV)", table.to_csv(index=False).encode(),

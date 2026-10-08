@@ -17,7 +17,10 @@ What it does:
   7. Saves the comparison tables and charts to results/
 """
 
+import time
+
 import pandas as pd
+from sklearn.base import clone
 
 from data_utils import RESULTS_DIR, prepare_dataset, split_frame
 from evaluate_models import print_table, save_results
@@ -25,6 +28,18 @@ from model_utils import remove_old_format_files, save_model, train_and_evaluate
 from pipelines import MODEL_MODULES, baseline_spec, build_pipeline, describe, load_best_params, tuned_spec
 
 METRICS = ["Accuracy", "Precision", "Recall", "F1 Score"]
+
+
+def classifier_fit_time(pipeline, X_train, y_train):
+    """Time to fit ONLY the classifier on the already-computed features.
+
+    "Training Time (s)" covers the whole pipeline (text cleaning + TF-IDF + model), which is
+    dominated by the text processing; this isolates the cost of the learning algorithm itself.
+    """
+    features = pipeline[:-1].transform(X_train)
+    start = time.perf_counter()
+    clone(pipeline.named_steps["clf"]).fit(features, y_train)
+    return time.perf_counter() - start
 
 
 def main():
@@ -44,8 +59,9 @@ def main():
     for name in MODEL_MODULES:
         # ---- before: original settings, same data and split ----
         print(f"\n### {name}: baseline (original settings)")
-        base = train_and_evaluate(name, build_pipeline(name, baseline_spec(name)),
-                                  X_train, X_test, y_train, y_test, verbose=False)
+        base_pipeline = build_pipeline(name, baseline_spec(name))
+        base = train_and_evaluate(name, base_pipeline, X_train, X_test, y_train, y_test, verbose=False)
+        base["Model Fit Time (s)"] = classifier_fit_time(base_pipeline, X_train, y_train)
         print(f"Accuracy {base['Accuracy'] * 100:.2f} %   F1 {base['F1 Score'] * 100:.2f} %")
 
         # ---- after: tuned settings ----
@@ -53,6 +69,8 @@ def main():
         print(f"### {name}: {'tuned' if tuned else 'baseline'} settings: {describe(spec)}")
         pipeline = build_pipeline(name, spec)
         result = train_and_evaluate(name, pipeline, X_train, X_test, y_train, y_test)
+        result["Model Fit Time (s)"] = classifier_fit_time(pipeline, X_train, y_train)
+        print(f"Classifier fit time (features already computed): {result['Model Fit Time (s)']:.2f} s")
         tuned_results.append(result)
         fitted[name] = pipeline
         save_model(name, pipeline)
@@ -61,7 +79,8 @@ def main():
         for stage, r, cv_f1 in [("Before (baseline)", base, cv.get("baseline_cv_f1_mean")),
                                 ("After (tuned)", result, cv.get("cv_f1_mean"))]:
             rows.append({"Algorithm": name, "Stage": stage, **{m: r[m] for m in METRICS},
-                         "CV F1 (training set)": cv_f1, "Training Time (s)": r["Training Time (s)"],
+                         "CV F1 (training set)": cv_f1, "Model Fit Time (s)": r["Model Fit Time (s)"],
+                         "Training Time (s)": r["Training Time (s)"],
                          "Settings": describe(baseline_spec(name) if stage.startswith("Before") else spec)})
 
     remove_old_format_files()
