@@ -62,9 +62,11 @@ def render():
          "<li><b>Multinomial Naive Bayes</b>: Bayes' theorem on word frequencies</li>"
          "<li><b>Linear SVM</b> (LinearSVC): maximum-margin linear boundary</li></ul>"),
         ("grid", "cyan", "Feature Engineering",
-         "<p>Title + text are lowercased; URLs, HTML, numbers and symbols are removed, as well as the "
-         f"\"(Reuters)\" source tag. <b>TF-IDF</b> turns each article into {feature_description()} "
-         "(English stop words removed), fitted on the training text only.</p>"),
+         "<p>Title + text are lowercased; URLs (incl. pic.twitter.com links), HTML, numbers and symbols "
+         "are removed, as well as the \"(Reuters)\" source tag; exact and near-duplicate articles are "
+         f"dropped. <b>TF-IDF</b> turns each article into {feature_description()} (sublinear term "
+         "frequency), with settings chosen by cross-validation and fitted on the training text only. "
+         "TruncatedSVD was tested and not kept (lower CV score).</p>"),
         ("chart", "violet", "Evaluation Methodology",
          "<p>Stratified 80/20 split with a fixed random seed. TF-IDF and model settings tuned with 5-fold "
          "cross-validation on the training set only; the test set is used once at the end. "
@@ -76,7 +78,7 @@ def render():
          "<li>Large accuracy drop on other datasets</li><li>2016-17 English news; bag-of-words ignores context</li>"
          "</ul>"),
         ("rocket", "success", "Future Scope",
-         "<ul><li>Train on several datasets combined</li><li>Hyper-parameter tuning, n-grams</li>"
+         "<ul><li>Train on several datasets combined</li><li>Select models for generalisation</li>"
          "<li>Transformer models (e.g. BERT)</li><li>LIME / SHAP explanations</li>"
          "<li>Source credibility & social-context features</li></ul>"),
     ]

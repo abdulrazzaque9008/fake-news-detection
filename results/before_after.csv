@@ -1,0 +1,7 @@
+Algorithm,Stage,Accuracy,Precision,Recall,F1 Score,CV F1 (training set),Model Fit Time (s),Training Time (s),Settings
+Logistic Regression,Before (baseline),0.979,0.9712,0.9904,0.9807,0.9788,1.3453,34.2449,"ngrams=(1, 1) | max_features=50000 | stop_words=english | sublinear_tf=False | min_df=1 | C=1.0"
+Logistic Regression,After (tuned),0.9903,0.9881,0.994,0.991,0.9921,0.9567,78.6572,"ngrams=(1, 2) | max_features=50000 | stop_words=None | sublinear_tf=True | min_df=2 | C=1000.0"
+Naive Bayes,Before (baseline),0.9379,0.9309,0.9558,0.9432,0.9386,0.0626,34.2206,"ngrams=(1, 1) | max_features=50000 | stop_words=english | sublinear_tf=False | min_df=1 | alpha=1.0"
+Naive Bayes,After (tuned),0.9645,0.9669,0.9673,0.9671,0.9643,0.0897,81.6982,"ngrams=(1, 2) | max_features=200000 | stop_words=english | sublinear_tf=True | min_df=2 | alpha=0.0001"
+SVM,Before (baseline),0.9868,0.9847,0.9909,0.9878,0.9858,0.6783,34.6688,"ngrams=(1, 1) | max_features=50000 | stop_words=english | sublinear_tf=False | min_df=1 | C=1.0"
+SVM,After (tuned),0.9938,0.9928,0.9957,0.9942,0.994,1.5247,82.1403,"ngrams=(1, 2) | max_features=50000 | stop_words=None | sublinear_tf=True | min_df=2 | C=9.0"

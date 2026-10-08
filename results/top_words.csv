@@ -1,61 +1,61 @@
 Algorithm,Rank,Fake word,Fake weight,Real word,Real weight
-Logistic Regression,1,video,-11.1209,said,20.1874
-Logistic Regression,2,just,-8.2287,wednesday,6.4618
-Logistic Regression,3,image,-7.3933,tuesday,6.131
-Logistic Regression,4,featured,-7.1637,thursday,5.8089
-Logistic Regression,5,gop,-6.934,republican,5.4532
-Logistic Regression,6,read,-6.3739,friday,5.1642
-Logistic Regression,7,hillary,-5.7502,monday,4.9536
-Logistic Regression,8,getty,-5.4237,presidential,4.819
-Logistic Regression,9,wire,-5.2364,nov,4.2494
-Logistic Regression,10,mr,-5.2153,minister,4.1283
-Logistic Regression,11,watch,-5.1685,reporters,3.7419
-Logistic Regression,12,com,-4.8913,told,3.7201
-Logistic Regression,13,america,-4.8618,spokesman,3.678
-Logistic Regression,14,images,-4.7026,democratic,3.5827
-Logistic Regression,15,like,-4.6958,comment,3.5032
-Logistic Regression,16,pic,-4.3213,statement,3.0564
-Logistic Regression,17,breaking,-3.9431,representatives,2.9643
-Logistic Regression,18,rep,-3.8049,britain,2.8637
-Logistic Regression,19,obama,-3.7726,house,2.7336
-Logistic Regression,20,didn,-3.7471,edt,2.7322
-Naive Bayes,1,pic,-4.9037,myanmar,4.4757
-Naive Bayes,2,getty,-4.7589,rohingya,4.1592
-Naive Bayes,3,featured,-4.212,catalan,3.8749
-Naive Bayes,4,gop,-3.8531,catalonia,3.721
-Naive Bayes,5,screenshot,-3.631,hariri,3.72
-Naive Bayes,6,image,-3.4616,mugabe,3.4965
-Naive Bayes,7,js,-3.4369,puigdemont,3.4406
-Naive Bayes,8,hilarious,-3.4113,spd,3.3686
-Naive Bayes,9,bundy,-3.4112,zuma,3.3206
-Naive Bayes,10,com,-3.4103,rakhine,3.3117
-Naive Bayes,11,cops,-3.3971,kurdish,3.3062
-Naive Bayes,12,flickr,-3.326,ria,3.2754
-Naive Bayes,13,boiler,-3.3072,ministry,3.171
-Naive Bayes,14,wire,-3.2987,eu,3.1471
-Naive Bayes,15,maher,-3.2973,fdp,3.0677
-Naive Bayes,16,hannity,-3.2702,mnangagwa,3.023
-Naive Bayes,17,acr,-3.2267,rajoy,3.0093
-Naive Bayes,18,jeanine,-3.1837,juncker,3.0003
-Naive Bayes,19,somodevilla,-3.1694,edt,2.9802
-Naive Bayes,20,video,-3.1539,parliament,2.967
-SVM,1,video,-5.4343,said,7.5527
-SVM,2,read,-5.3396,wednesday,3.6429
-SVM,3,featured,-4.835,tuesday,3.3098
-SVM,4,image,-4.613,thursday,3.1367
-SVM,5,gop,-4.4227,nov,2.9861
-SVM,6,just,-4.0497,friday,2.5942
-SVM,7,getty,-3.9397,republican,2.5725
-SVM,8,breaking,-3.8625,monday,2.4444
-SVM,9,wire,-3.1764,factbox,2.1208
-SVM,10,com,-3.0091,presidential,2.0229
-SVM,11,watch,-3.0041,comment,2.018
-SVM,12,mr,-2.8768,reporters,2.0166
-SVM,13,sen,-2.8671,democratic,1.8989
-SVM,14,hillary,-2.8138,barack,1.802
-SVM,15,pic,-2.5229,rival,1.7889
-SVM,16,rep,-2.499,representatives,1.7575
-SVM,17,images,-2.489,showed,1.7501
-SVM,18,breitbart,-2.3389,spokesman,1.695
-SVM,19,didn,-2.2678,edt,1.5965
-SVM,20,wfb,-2.2106,told,1.5925
+Logistic Regression,1,via,-21.2893,said,21.741
+Logistic Regression,2,video,-21.0058,said on,15.3328
+Logistic Regression,3,read more,-12.3545,on wednesday,10.7297
+Logistic Regression,4,president trump,-10.5243,president donald,10.662
+Logistic Regression,5,read,-10.345,on tuesday,10.5858
+Logistic Regression,6,image,-9.931,on,10.2845
+Logistic Regression,7,featured image,-9.7806,on thursday,9.7253
+Logistic Regression,8,gop,-9.6875,on friday,8.9562
+Logistic Regression,9,featured,-9.5763,said in,8.9429
+Logistic Regression,10,this,-9.5075,on monday,8.7086
+Logistic Regression,11,just,-9.4441,wednesday,7.7018
+Logistic Regression,12,obama,-9.2015,republican,7.5987
+Logistic Regression,13,us,-8.8687,tuesday,7.1439
+Logistic Regression,14,watch,-8.8366,he said,7.0311
+Logistic Regression,15,image via,-8.6718,said the,6.9149
+Logistic Regression,16,breaking,-8.5407,thursday,6.778
+Logistic Regression,17,hillary,-8.3461,nov,6.4456
+Logistic Regression,18,the us,-8.2191,minister,6.2249
+Logistic Regression,19,mr,-7.5807,told,5.8252
+Logistic Regression,20,getty,-7.1078,had,5.5675
+Naive Bayes,1,getty images,-14.0089,hariri,12.0971
+Naive Bayes,2,screen capture,-13.2525,rakhine,11.9291
+Naive Bayes,3,image video,-13.0156,puigdemont,11.8803
+Naive Bayes,4,century wire,-12.8742,president tayyip,11.8271
+Naive Bayes,5,watch video,-12.5893,factbox,11.7822
+Naive Bayes,6,image screenshot,-12.559,rajoy,11.708
+Naive Bayes,7,flickr,-12.5269,fdp,11.6217
+Naive Bayes,8,image screen,-12.5207,rakhine state,11.6143
+Naive Bayes,9,somodevilla,-12.3852,euro zone,11.6078
+Naive Bayes,10,chip somodevilla,-12.3833,al zor,11.5565
+Naive Bayes,11,somodevilla getty,-12.3114,ria news,11.4783
+Naive Bayes,12,wire says,-12.2678,juncker,11.4747
+Naive Bayes,13,news st,-12.2412,brexit talks,11.467
+Naive Bayes,14,image screengrab,-12.2376,created editorial,11.4667
+Naive Bayes,15,image flickr,-12.2254,independently created,11.4667
+Naive Bayes,16,image chip,-12.1309,funded sap,11.4667
+Naive Bayes,17,alex wong,-12.1271,kyi,11.456
+Naive Bayes,18,wong getty,-12.0825,suu,11.4553
+Naive Bayes,19,image youtube,-12.0249,suu kyi,11.4549
+Naive Bayes,20,js,-11.98,zuma,11.4485
+SVM,1,via,-8.6285,said,6.0279
+SVM,2,video,-6.2202,said on,3.8171
+SVM,3,read more,-5.1497,president donald,3.4344
+SVM,4,president trump,-3.7929,on tuesday,3.4201
+SVM,5,breaking,-3.4016,on wednesday,3.2394
+SVM,6,read,-3.4012,on,3.1021
+SVM,7,featured image,-2.9321,on thursday,2.9237
+SVM,8,watch,-2.9072,on friday,2.76
+SVM,9,gop,-2.8013,on monday,2.703
+SVM,10,image,-2.7657,republican,2.4626
+SVM,11,the us,-2.7159,said in,2.2616
+SVM,12,featured,-2.6929,president barack,2.0007
+SVM,13,mr,-2.6522,nov,1.9654
+SVM,14,this,-2.622,factbox,1.9554
+SVM,15,obama,-2.5946,on saturday,1.7166
+SVM,16,us,-2.5363,on sunday,1.6459
+SVM,17,sen,-2.5273,news conference,1.6336
+SVM,18,hillary,-2.4948,told,1.6278
+SVM,19,just,-2.4596,had,1.6213
+SVM,20,rep,-2.3644,wednesday,1.5384

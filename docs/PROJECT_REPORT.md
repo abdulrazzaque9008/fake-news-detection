@@ -11,24 +11,28 @@ certificate, declaration and acknowledgement pages as required by your college f
 ## Abstract
 
 The rapid spread of fake news on the internet makes automatic detection methods
-valuable. This project builds and compares three classic machine-learning classifiers
-(Logistic Regression, Multinomial Naive Bayes and a Linear Support Vector Machine) for
-classifying news articles as fake or real. The ISOT Fake News dataset (44,898 articles) was
-cleaned, de-duplicated (6,063 duplicates removed) and stripped of a source tag
-("(Reuters)") that acted as a label shortcut, leaving 38,826 articles. Text was represented
-with TF-IDF features (50,000 terms), fitted only on the training portion of a stratified
-80/20 split to avoid data leakage. On the held-out test set of 7,766 articles, the Linear SVM
-achieved the best performance (accuracy 98.54%, precision 98.34%, recall 98.97%,
-F1-score 98.65%), followed by Logistic Regression (97.72% accuracy) and Naive Bayes
-(93.57%), which trained fastest. An ablation study quantified the effect of each
-preprocessing fix. Explainability analysis of the model weights showed that the models rely
-heavily on source-specific writing style. A cross-dataset evaluation on FakeNewsNet
-headlines confirmed this limitation: accuracy dropped from about 94% (ISOT headlines) to
-62-67% on PolitiFact and below the majority baseline on GossipCop. The trained models were
-saved with joblib and deployed in a Streamlit web application for live, explained predictions.
+valuable. This project builds, optimises and compares three classic machine-learning
+classifiers (Logistic Regression, Multinomial Naive Bayes and a Linear Support Vector Machine)
+for classifying news articles as fake or real. The ISOT Fake News dataset (44,898 articles)
+was cleaned, de-duplicated (6,063 exact and 258 near-duplicates removed) and stripped of a
+source tag ("(Reuters)") that acted as a label shortcut, leaving 38,568 articles. Text was
+represented with TF-IDF features inside scikit-learn pipelines. TF-IDF settings and model
+hyperparameters were tuned with 5-fold stratified cross-validation on the training portion of
+a stratified 80/20 split only, and TF-IDF was compared with TF-IDF + TruncatedSVD (PCA being
+unsuitable for sparse data); dimensionality reduction lowered the cross-validated F1 for all
+models and was not kept. On the held-out test set of 7,714 articles, used once, the tuned
+Linear SVM achieved the best performance (accuracy 99.38%, precision 99.28%, recall 99.57%,
+F1-score 99.42%, up from 98.68% accuracy with the original settings), followed by Logistic
+Regression (99.03%) and Naive Bayes (96.45%). Explainability analysis of the model weights
+showed that the models rely heavily on source-specific writing style. A cross-dataset
+evaluation on FakeNewsNet headlines confirmed this limitation: accuracy dropped from about 95%
+(ISOT headlines) to 60-64% on PolitiFact and below the majority baseline on GossipCop, and
+tuning did not improve this transfer. The tuned pipelines were saved with joblib and deployed
+in a Streamlit web application for live, explained predictions.
 
 **Keywords:** fake news detection, text classification, TF-IDF, logistic regression, naive
-Bayes, support vector machine, explainability, cross-dataset evaluation
+Bayes, support vector machine, cross-validation, hyperparameter tuning, TruncatedSVD,
+explainability, cross-dataset evaluation
 
 ---
 
@@ -57,11 +61,13 @@ or *real* class, and:
 ## 3. Objectives
 
 1. Build a reproducible, leakage-free preprocessing and feature-extraction pipeline.
-2. Train Logistic Regression, Multinomial Naive Bayes and Linear SVM on the same TF-IDF features.
-3. Evaluate with accuracy, precision, recall, F1-score, confusion matrix, training and prediction time.
-4. Provide global and per-article explanations based on word weights.
-5. Evaluate generalisation on the FakeNewsNet dataset.
-6. Persist the models and provide a Streamlit web interface for custom predictions.
+2. Train Logistic Regression, Multinomial Naive Bayes and Linear SVM on the same data and split,
+   with TF-IDF and model hyperparameters tuned by cross-validation on the training set only.
+3. Compare TF-IDF with TF-IDF + dimensionality reduction (TruncatedSVD) and keep the better variant.
+4. Evaluate with accuracy, precision, recall, F1-score, confusion matrix, training and prediction time.
+5. Provide global and per-article explanations based on word weights.
+6. Evaluate generalisation on the FakeNewsNet dataset.
+7. Persist the complete pipelines and provide a Streamlit web interface for custom predictions.
 
 ## 4. Literature Overview
 
@@ -104,39 +110,49 @@ feature because its categories differ completely between the two files and would
 | Articles with empty body text | 631 (630 fake, 1 real) | kept (title still informative) unless empty after cleaning (9 removed) |
 | Duplicate articles after cleaning | 6,063 | removed |
 | Same text with conflicting labels | 0 | (would be removed) |
+| Near-duplicates (cosine similarity ≥ 0.9 to an earlier article) | 258 (2 with contradictory labels) | removed |
+| Test articles with a near-identical twin in the training set (before removal) | 77 (1.0%), 100% same label | leakage, fixed by the removal above |
 | Real articles containing "(Reuters)" | 99.2% (fake: ≈0%) | dateline and word removed |
+| URL fragments such as `pic.twitter.com/…` | 14.8% of fake, 0% of real | now removed (were split into junk tokens) |
 
-Final dataset: **38,826 articles** (17,900 fake = 46.1%, 20,926 real = 53.9%); average length
-≈414 words after cleaning.
+Final dataset: **38,568 articles** (17,765 fake = 46.1%, 20,803 real = 53.9%).
 
 ### 5.3 FakeNewsNet (cross-dataset evaluation)
 Public CSV files of FakeNewsNet [3] (PolitiFact and GossipCop). They contain the headline,
 URL and tweet IDs but **no article body**. After the same cleaning and de-duplication:
-PolitiFact 977 headlines (427 fake, 550 real) and GossipCop 20,709 headlines (4,886 fake,
-15,823 real).
+PolitiFact 971 headlines (423 fake, 548 real) and GossipCop 20,706 headlines (4,886 fake,
+15,820 real).
 
 ## 6. Methodology and System Architecture
 
 ```
-            ┌────────────── Training (src/train_all_models.py) ──────────────┐
-Fake.csv ┐  │                                                                 │
-True.csv ┴─►│ label → combine → build_content() → drop empty/duplicates      │
-            │   → stratified 80/20 split → TF-IDF fit on train                │
-            │   → LR / NB / LinearSVC → evaluate → results/ + models/*.pkl    │
-            └─────────────────────────────────────────────────────────────────┘
-                         │ saved vectorizer + models
+Fake.csv ┐
+True.csv ┴─► label → combine → clean → drop empty / duplicates / near-duplicates
+              → stratified 80/20 split ─────────────────────────────┐
+                                                                    │ test set (untouched)
+   training set ─► tune_models.py: 5-fold stratified CV             │
+                   TF-IDF grid × model grids (+ grid-edge extension)│
+                   TF-IDF vs TF-IDF + TruncatedSVD                  │
+                   → results/best_params.json                       │
+   training set ─► train_all_models.py: fit final pipelines ────────┴─► evaluate once
+                   preprocess → TF-IDF → classifier                     → results/
+                   → models/*.pkl (complete pipelines)
+                         │
                          ▼
  explainability.py · cross_dataset_evaluation.py · predict_news.py · app.py (Streamlit)
-            (all reuse the same build_content() and the saved vectorizer)
 ```
 
 Implementation modules:
-- `src/data_utils.py`: loading, labelling, preprocessing, de-duplication, split, TF-IDF.
+- `src/data_utils.py`: loading, labelling, preprocessing (`TextPreprocessor`), exact and
+  near-duplicate removal (cached), train/test split.
+- `src/pipelines.py`: builds the complete pipelines from the tuned settings.
+- `src/tune_models.py`: cross-validated tuning and the TruncatedSVD comparison.
 - `src/model_utils.py`: training/timing/metrics, confusion-matrix plots, joblib save/load,
   word weights, per-article explanation, prediction for new articles.
-- `src/logistic_regression.py`, `naive_bayes.py`, `svm.py`: model definitions.
+- `src/logistic_regression.py`, `naive_bayes.py`, `svm.py`: model definitions and grids.
 - `src/train_all_models.py`, `evaluate_models.py`, `explainability.py`,
-  `cross_dataset_evaluation.py`, `pipeline_ablation.py`, `predict_news.py`, `app.py`.
+  `cross_dataset_evaluation.py`, `dimensionality_reduction.py`, `preprocessing_comparison.py`,
+  `pipeline_ablation.py`, `predict_news.py`, `app.py`.
 
 ## 7. Preprocessing
 
@@ -144,56 +160,94 @@ Each article is transformed by `build_content(title, text)`:
 1. Remove a leading `CITY (Reuters) -` dateline from the body.
 2. Concatenate title and body.
 3. Lowercase.
-4. Remove URLs (`http…`, `www…`) and HTML tags.
+4. Remove URLs, including `pic.twitter.com/…` links and bare domains (`site.com/page`), and
+   HTML tags.
 5. Replace every non-letter character with a space (removes digits and punctuation, keeps
    words such as `older.Photo` apart).
 6. Remove the word "reuters" anywhere; collapse whitespace.
 
-Then empty texts and duplicate texts are removed. Exactly the same function is used for
-custom articles in the web application.
+Then empty, duplicate and near-duplicate texts are removed (cosine similarity of TF-IDF
+vectors ≥ 0.9, computed from the text only, without labels). The same function is the first
+step (`TextPreprocessor`) of every saved pipeline, so custom articles in the web application
+are processed exactly like the training data.
+
+Three cleaning variants were compared with 5-fold cross-validation on the training set
+(`results/preprocessing_cv.csv`): the improved URL removal did not change the CV score
+(it removes junk tokens without loss), while additionally removing photo-credit boilerplate
+("Featured image via Getty Images") lowered CV F1 slightly, showing that this boilerplate is a
+small source shortcut. Photo-credit removal is therefore available as an option
+(`REMOVE_PHOTO_CREDITS`) but off by default; this trade-off is listed under Limitations.
 
 ## 8. Feature Extraction: TF-IDF
 
-`TfidfVectorizer(stop_words="english", max_features=50000)`:
-- tokenises words of two or more characters, removes English stop words,
-- keeps the 50,000 most frequent terms,
-- weights each term by `tf × idf`, where scikit-learn's smoothed
-  `idf(t) = ln((1 + n) / (1 + df(t))) + 1`,
-- L2-normalises each document vector.
+`TfidfVectorizer` tokenises words of two or more characters, weights each term by
+`tf × idf` with scikit-learn's smoothed `idf(t) = ln((1 + n) / (1 + df(t))) + 1`, and
+L2-normalises each document vector. The settings were selected by cross-validation:
 
-The vectorizer is **fitted only on the training text** and then used to transform the test
-text. The output is a SciPy sparse matrix (31,060 × 50,000 for training); it is never
-converted to a dense array (a dense version would require about 12 GB of memory).
+| Setting | Original | Tuned: LR and SVM | Tuned: NB |
+|---|---|---|---|
+| n-grams | 1 | **1-2 (words + word pairs)** | **1-2** |
+| max_features | 50,000 | 50,000 | **200,000** |
+| stop words | English list removed | **kept** | English list removed |
+| sublinear_tf (1 + log tf) | no | **yes** | **yes** |
+| min_df | 1 | **2** | **2** |
+
+The vectorizer is part of the pipeline and is therefore **fitted only on training text**
+(also inside every cross-validation fold). The output is a SciPy sparse matrix (30,854 ×
+50,000 for training); it is never converted to a dense array.
 
 ## 9. Algorithms
 
 **Logistic Regression.** Models `P(real | x) = σ(w·x + b)`, where σ is the sigmoid
-function; weights are learned by minimising the regularised log-loss (L2, C = 1.0, lbfgs
-solver, `max_iter=1000`).
+function; weights are learned by minimising the regularised log-loss (L2, lbfgs solver,
+`max_iter=2000`). Tuned: `C = 1000` (weak regularisation).
 
 **Multinomial Naive Bayes.** Uses Bayes' theorem with the assumption that terms are
 conditionally independent given the class:
 `P(c | d) ∝ P(c) · Π_t P(t | c)^{x_t}`. Term probabilities are estimated from (TF-IDF
-weighted) term frequencies with Laplace smoothing (`alpha = 1.0`).
+weighted) term frequencies with additive smoothing. Tuned: `alpha = 0.0001`.
 
 **Linear Support Vector Machine.** `LinearSVC` finds the hyperplane `w·x + b = 0` maximising
-the margin between classes, minimising the squared hinge loss with L2 regularisation
-(C = 1.0). A linear kernel was chosen because text data is high-dimensional and usually
+the margin between classes, minimising the squared hinge loss with L2 regularisation.
+Tuned: `C = 9`. A linear kernel was chosen because text data is high-dimensional and usually
 close to linearly separable [8]; kernel SVMs scale poorly (at least quadratically) with the
-number of training documents, while LIBLINEAR [10] trains in under a second here.
+number of training documents, while LIBLINEAR [10] trains in about 1.5 s here.
 
-All models use default hyper-parameters (no tuning), so the comparison reflects the
-algorithms rather than tuning effort.
+### 9.1 Hyperparameter optimisation and dimensionality reduction
+
+All choices were made by **5-fold stratified cross-validation on the 30,854 training
+articles**; the test set was not used for any decision.
+
+1. **Stage 1:** 17 TF-IDF configurations (the original one plus all combinations of n-grams
+   {1, 1-2}, max_features {50k, 200k}, stop words {English, none}, sublinear TF {no, yes},
+   min_df = 2) × each model's grid (LR `C` ∈ {1, 10, 100}; NB `alpha` ∈ {0.001, 0.003, 0.01,
+   0.03, 0.1, 0.3, 1}; SVM `C` ∈ {0.1, 0.3, 1, 3}). Each (TF-IDF setting, fold) is fitted once
+   and all classifier settings are evaluated on it, which is equivalent to grid search with
+   cross-validation but faster.
+2. **Stage 1b:** the best value of every model lay on the edge of its grid, so the grids were
+   extended (LR `C` 300, 1000; NB `alpha` 0.000333, 0.0001; SVM `C` 9, 30). The resulting
+   gains were small (≤ 0.06 points CV F1).
+3. **Stage 2:** each model's best TF-IDF was combined with **TruncatedSVD** (100, 300 and 500
+   components, followed by L2 normalisation, and min-max scaling for Naive Bayes, which cannot
+   accept negative inputs). PCA was not used: it requires centring the data, which turns the
+   sparse TF-IDF matrix into a dense matrix of tens of gigabytes; TruncatedSVD performs the same
+   kind of projection without centring and is the standard method for text (Latent Semantic
+   Analysis).
+4. **Decision rule:** for each model, keep the variant (TF-IDF only or TF-IDF + SVD) with the
+   higher mean CV F1; the best model is the one with the highest CV F1.
+5. **Check:** the exact final pipelines were cross-validated again with scikit-learn's
+   `cross_validate` (`results/final_cv.csv`), reproducing the selection scores.
 
 ## 10. Experimental Setup
 
 | Item | Value |
 |---|---|
-| Train / test | 31,060 / 7,766 articles (80/20, stratified, `random_state=42`) |
-| Features | TF-IDF, 50,000 terms, English stop words removed |
+| Train / test | 30,854 / 7,714 articles (80/20, stratified, `random_state=42`) |
+| Model selection | 5-fold stratified CV on the training set, metric: F1 (Real class) |
+| Features | tuned TF-IDF per model (Section 8) |
 | Positive class for P/R/F1 | Real (1) |
-| Timing | `time.perf_counter()` around `fit()` and `predict()` |
-| Software | Python 3.13, pandas 3.0.5, NumPy 2.5.3, scikit-learn 1.9.1, matplotlib 3.11.2, seaborn 0.13.2, joblib 1.6.0, Streamlit 1.65.0 |
+| Timing | `time.perf_counter()` around `fit()` and `predict()`; classifier-only fit time also reported |
+| Software | Python 3.13, pandas 3.0.5, NumPy 2.5.3, scikit-learn 1.9.1, matplotlib 3.11.2, seaborn 0.13.2, joblib 1.6.0, Streamlit 1.65.0, Plotly 7.1.0 |
 | Hardware | 4-CPU Linux machine (cloud development environment) |
 
 ## 11. Evaluation Metrics
@@ -207,95 +261,123 @@ With TP/TN/FP/FN from the confusion matrix (positive = Real):
 
 ## 12. Results
 
-### 12.1 Main comparison (ISOT test set, 7,766 articles)
+### 12.1 Cross-validation (training set) - basis of all decisions
 
-| Algorithm | Accuracy | Precision | Recall | F1 Score | Training Time | Prediction Time |
+| Algorithm | Original settings | Tuned TF-IDF | + SVD 100 | + SVD 300 | + SVD 500 | Selected |
 |---|---|---|---|---|---|---|
-| Logistic Regression | 97.72% | 97.33% | 98.47% | 97.90% | 0.80 s | 0.008 s |
-| Naive Bayes | 93.57% | 93.18% | 95.03% | 94.10% | 0.04 s | 0.008 s |
-| **Linear SVM** | **98.54%** | **98.34%** | **98.97%** | **98.65%** | 0.46 s | 0.005 s |
+| Logistic Regression | 97.88% | **99.21% ± 0.12** | 98.67% | 99.01% | 99.12% | TF-IDF only |
+| Naive Bayes | 93.86% | **96.43% ± 0.40** | 83.30% | 79.55% | 77.37% | TF-IDF only |
+| Linear SVM | 98.58% | **99.40% ± 0.06** | 98.66% | 99.04% | 99.17% | TF-IDF only |
 
-(Times vary slightly between runs; Logistic Regression took 0.80-1.55 s and SVM 0.46-0.63 s across our runs.)
+(mean 5-fold CV F1; `results/svd_comparison.csv`, all settings in `results/tuning_cv_results.csv`)
 
-Per-class results (from `results/classification_reports.txt`):
+### 12.2 Test set (7,714 articles, evaluated once)
+
+| Algorithm | Accuracy | Precision | Recall | F1 Score | Classifier fit | Full pipeline fit |
+|---|---|---|---|---|---|---|
+| Logistic Regression | 99.03% | 98.81% | 99.40% | 99.10% | 1.0 s | 79 s |
+| Naive Bayes | 96.45% | 96.69% | 96.73% | 96.71% | 0.1 s | 82 s |
+| **Linear SVM** | **99.38%** | **99.28%** | **99.57%** | **99.42%** | 1.5 s | 82 s |
+
+Before vs after tuning (original settings retrained on the same data and split):
+
+| Algorithm | Accuracy before → after | F1 before → after |
+|---|---|---|
+| Logistic Regression | 97.90% → 99.03% (+1.13) | 98.07% → 99.10% (+1.03) |
+| Naive Bayes | 93.79% → 96.45% (+2.66) | 94.32% → 96.71% (+2.39) |
+| Linear SVM | 98.68% → 99.38% (+0.70) | 98.78% → 99.42% (+0.64) |
+
+Per-class results for the Fake class (from `results/classification_reports.txt`):
 
 | Algorithm | Fake precision | Fake recall | Fake F1 |
 |---|---|---|---|
-| Logistic Regression | 98.19% | 96.84% | 97.51% |
-| Naive Bayes | 94.05% | 91.87% | 92.95% |
-| Linear SVM | 98.79% | 98.04% | 98.42% |
+| Logistic Regression | 99.29% | 98.59% | 98.94% |
+| Naive Bayes | 96.17% | 96.12% | 96.14% |
+| Linear SVM | 99.49% | 99.16% | 99.32% |
 
-### 12.2 Confusion matrices
+### 12.3 Confusion matrices
 (rows = actual Fake / Real; columns = predicted Fake / Real)
 
 | Logistic Regression | Naive Bayes | Linear SVM |
 |---|---|---|
-| 3467 · 113 | 3289 · 291 | 3510 · 70 |
-| 64 · 4122 | 208 · 3978 | 43 · 4143 |
+| 3503 · 50 | 3415 · 138 | 3523 · 30 |
+| 25 · 4136 | 136 · 4025 | 18 · 4143 |
 
 Figures: `results/confusion_matrix_*.png`, `results/model_comparison.png`.
 
-### 12.3 Ablation study: effect of the pipeline fixes
+### 12.4 Ablation study: effect of each fix and of tuning
 
-| Setting | Articles | LR | NB | SVM |
-|---|---|---|---|---|
-| 1. Original pipeline (TF-IDF fitted before split, raw text) | 44,898 | 98.69 | 93.85 | 99.53 |
-| 2. + TF-IDF fitted on training text only | 44,898 | 98.67 | 93.85 | 99.53 |
-| 3. + text cleaning | 44,898 | 98.70 | 93.78 | 99.54 |
-| 4. + duplicates removed | 38,826 | 98.45 | 93.77 | 99.20 |
-| 5. + Reuters tag removed (final) | 38,826 | 97.72 | 93.57 | 98.54 |
+ABLATION_TABLE_PLACEHOLDER
 
 (accuracy in %, `results/pipeline_ablation.csv`)
 
-### 12.4 Cross-dataset evaluation
+### 12.5 Cross-dataset evaluation
 
-Headline-only models (trained on ISOT training headlines), accuracy:
+Headline-only versions of the tuned pipelines (trained on ISOT training headlines), accuracy:
 
 | Test set | LR | NB | SVM | Majority ("Real") baseline |
 |---|---|---|---|---|
-| ISOT test headlines | 93.86% | 93.88% | 94.48% | 53.9% |
-| FakeNewsNet PolitiFact | 65.92% | 61.72% | 67.45% | 56.3% |
-| FakeNewsNet GossipCop | 46.69% | 31.53% | 43.95% | 76.4% |
+| ISOT test headlines | 95.58% | 93.36% | 95.29% | 53.9% |
+| FakeNewsNet PolitiFact | 64.06% | 59.94% | 63.03% | 56.4% |
+| FakeNewsNet GossipCop | 37.76% | 32.19% | 37.55% | 76.4% |
 
-Full-article models (title + text) applied to the same headlines: PolitiFact 56.50% (LR),
-62.03% (NB), 58.44% (SVM); GossipCop 26.01%, 28.48%, 33.84%. Full details incl. precision,
-recall, F1 and macro-F1: `results/cross_dataset_results.csv`.
+Before tuning, the same experiment gave 93.86 / 93.88 / 94.48% (ISOT), 65.92 / 61.72 / 67.45%
+(PolitiFact) and 46.69 / 31.53 / 43.95% (GossipCop). Full-article tuned pipelines applied to
+the headlines: PolitiFact 58.50% (LR), 59.42% (NB), 56.95% (SVM); GossipCop 31.47%, 28.40%,
+33.44%. Details incl. precision, recall, F1, macro-F1 and confusion counts:
+`results/cross_dataset_results.csv`.
 
 ## 13. Comparison and Discussion
 
-- **Linear SVM** is best on every metric. Maximum-margin training is well suited to
-  high-dimensional sparse text [8].
-- **Logistic Regression** is close behind (−0.82 points accuracy) and provides probabilities.
-- **Naive Bayes** is the fastest to train (≈0.04 s) but ~5 points less accurate; its
-  independence assumption and generative nature make it less precise than discriminative
-  models on this large dataset, and its probabilities are poorly calibrated (often ≈0 or ≈1).
-- All models predict 7,766 articles in under 0.01 s, so prediction speed is not a concern.
-- **Ablation:** fitting TF-IDF before the split had a negligible effect here (≤0.02 points),
-  but removing duplicates (−0.3 points for SVM) and the Reuters shortcut (−0.7 points for
-  LR and SVM) lowered the scores, showing that the original figures were slightly optimistic.
-- **Cross-dataset:** performance dropped sharply. On GossipCop the models predicted many
-  real celebrity headlines as fake, scoring below the majority baseline: the "real" style the
-  model learned is Reuters political/world reporting, which entertainment headlines do not
-  resemble. The difference in labelling (ISOT labels by *source website*, FakeNewsNet by
-  *fact-checkers*) also contributes.
+- **Linear SVM** is best on every metric, both in cross-validation (99.40% F1, smallest
+  spread ± 0.06) and on the test set (99.42% F1, 48 errors out of 7,714). Maximum-margin
+  training is well suited to high-dimensional sparse text [8].
+- **Logistic Regression** is close behind (−0.35 points accuracy) and provides probabilities.
+- **Naive Bayes** has the fastest classifier fit (≈0.1 s) and gained the most from tuning
+  (+2.7 points), but stays ~3 points behind; its independence assumption and generative nature
+  make it less precise than discriminative models, and its probabilities are extreme.
+- **What helped:** word pairs (bigrams) and sublinear term frequency in TF-IDF, and weaker
+  regularisation (larger `C`) / less smoothing (smaller `alpha`). Every choice was made by
+  cross-validation; the test results agree closely with the CV estimates (SVM 99.42% vs
+  99.40%), which indicates that the tuning did not overfit.
+- **Dimensionality reduction did not help.** TruncatedSVD with up to 500 components scored
+  below the full TF-IDF for every model (and much lower for Naive Bayes, whose input had to be
+  rescaled). Compressing 50,000 features into a few hundred components loses word-level
+  detail, and linear models already handle sparse high-dimensional data efficiently.
+- **Accuracy is not 100%**, and was deliberately not forced: the remaining errors would only
+  disappear by tuning on the test set or by overfitting.
+- **Ablation:** fitting TF-IDF before the split had a negligible effect (≤0.02 points);
+  removing duplicates, near-duplicates and the Reuters shortcut lowered the scores (making them
+  more honest), and tuning then raised them again.
+- **Cross-dataset:** performance drops sharply on FakeNewsNet, and tuning for ISOT made it
+  *slightly worse* for the headline models (SVM PolitiFact 67.45% → 63.03%). The tuned models
+  capture ISOT's writing style and publisher formatting even better (see Section 14), which
+  helps on ISOT but not on other sources. On GossipCop the models predict many real celebrity
+  headlines as fake and score below the majority baseline; the labelling also differs (ISOT by
+  *source website*, FakeNewsNet by *fact-checkers*).
 
 ## 14. Explainability
 
-Each model is linear in the TF-IDF features, so each term has a single weight
-(Naive Bayes: `log P(t | real) − log P(t | fake)`). Global explanations sort the weights;
-local explanations (in the app) multiply the article's TF-IDF values by the weights.
+Each model is linear in the TF-IDF features, so each term (word or word pair) has a single
+weight (Naive Bayes: `log P(t | real) − log P(t | fake)`). Global explanations sort the
+weights; local explanations (in the app) multiply the article's TF-IDF values by the weights.
+For these linear models the contributions plus a constant reproduce the model's score exactly
+(this was verified numerically; the decomposition also holds through TruncatedSVD by
+projecting the weights back with the SVD components).
 
-| Model | Top terms → Fake | Top terms → Real |
+| Model (tuned) | Top terms → Fake | Top terms → Real |
 |---|---|---|
-| Logistic Regression | video, just, image, featured, gop, read, hillary, getty, wire, mr | said, wednesday, tuesday, thursday, republican, friday, monday, presidential, nov, minister |
-| Linear SVM | video, read, featured, image, gop, just, getty, breaking, wire, com | said, wednesday, tuesday, thursday, nov, friday, republican, monday, factbox, presidential |
-| Naive Bayes | pic, getty, featured, gop, screenshot, image, js, com, bundy, hilarious | myanmar, rohingya, catalan, catalonia, hariri, mugabe, puigdemont, spd, zuma, rakhine |
+| Logistic Regression | via, video, read more, president trump, read, image, featured image, gop, featured, this | said, said on, on wednesday, president donald, on tuesday, on, on thursday, on friday, said in, on monday |
+| Linear SVM | via, video, read more, president trump, breaking, read, featured image, watch, gop, image | said, said on, president donald, on tuesday, on wednesday, on, on thursday, on friday, on monday, republican |
+| Naive Bayes | getty images, screen capture, image video, century wire, watch video, image screenshot, flickr, image screen, somodevilla, chip somodevilla | hariri, rakhine, puigdemont, president tayyip, factbox, rajoy, fdp, rakhine state, euro zone, al zor |
 
 **Interpretation.** LR and SVM rely mostly on *style and formatting*: Reuters' attribution
-style ("said", "told", "spokesman", weekday dates, "factbox") versus web-site conventions
-("featured image via Getty Images", "watch the video", "read more", "breaking", "pic").
-Naive Bayes emphasises terms almost exclusive to one class, often world-news topics present
-only in Reuters' `worldnews` section. **These weights are correlations in the training data,
+style ("said on Tuesday", "President Donald Trump") versus web-site conventions ("featured
+image via Getty Images", "watch the video", "read more", "breaking"). Word pairs make these
+patterns even easier to learn, which explains part of the tuning gain. Naive Bayes emphasises
+terms almost exclusive to one class: photo credits and site signatures on the fake side, and
+world-news topics plus Reuters boilerplate (e.g. "independently created … editorial" from a
+sponsored-content footer) on the real side. **These weights are correlations in the training data,
 not causal evidence of falsehood.** The explainability results also explain the
 cross-dataset drop.
 
@@ -304,11 +386,12 @@ Figures: `results/top_words_logistic_regression.png`, `results/top_words_naive_b
 
 ## 15. Web Application
 
-`app.py` (Streamlit) loads the saved TF-IDF vectorizer and three models (`@st.cache_resource`)
-and provides:
+`app.py` (Streamlit) loads the three saved pipelines once (`@st.cache_resource`, reloaded
+automatically after re-training) and provides:
 
 1. **Overview**: hero section, headline KPIs, visual ML pipeline and links to every page.
-2. **Model Comparison**: metrics table, comparison chart, confusion matrices, ablation table.
+2. **Model Comparison**: model scorecards, metric charts, an **Optimization** tab (before/after
+   tuning, TF-IDF vs TruncatedSVD, chosen settings), confusion matrices, timing, ablation table.
 3. **Fake News Prediction**: headline and text input, model selection, "Analyze Article" button;
    output "POTENTIALLY FAKE" / "LIKELY REAL" with a confidence ring, class probabilities (LR, NB) or decision score
    (SVM), a warning for texts with few known words, and the words that pushed the prediction
@@ -317,8 +400,8 @@ and provides:
 5. **Cross-Dataset Evaluation**: FakeNewsNet results.
 6. **About Project**.
 
-The application never retrains and uses the same `build_content()` preprocessing as
-training. The wording is deliberately hedged ("Potentially fake", "Likely real", "Model
+The application never retrains; the raw title and text go into the saved pipeline, whose
+first step is the same `build_content()` preprocessing used in training. The wording is deliberately hedged ("Potentially fake", "Likely real", "Model
 prediction") and never claims that an article is definitely fake or true.
 
 ## 16. Limitations
@@ -326,10 +409,13 @@ prediction") and never claims that an article is definitely fake or true.
 1. The system classifies *resemblance to the training data*; it does not verify facts.
 2. ISOT's real class comes from a single source (Reuters), introducing source/style bias;
    removing the Reuters tag reduces but does not eliminate it.
-3. Poor cross-dataset generalisation (Section 12.4).
+3. Poor cross-dataset generalisation (Section 12.5); tuning for ISOT did not improve it and
+   slightly reduced it for headline models. The ~99% accuracy is valid for ISOT-like articles.
 4. Temporal and topical scope: 2016-2017, mainly US politics and world news; English only.
 5. Bag-of-words TF-IDF ignores word order, negation, sarcasm and context.
-6. Default hyper-parameters; no cross-validation-based tuning.
+6. Selecting the best of many settings makes cross-validation scores slightly optimistic; the
+   untouched test set provides the unbiased estimate (it agrees closely here). Optional
+   photo-credit removal lowers in-dataset scores slightly and is off by default.
 7. Naive Bayes probabilities are poorly calibrated; LinearSVC provides no probabilities.
 8. FakeNewsNet was evaluated on headlines only, because its public files contain no bodies.
 
@@ -337,7 +423,9 @@ prediction") and never claims that an article is definitely fake or true.
 
 - Train on combinations of datasets (ISOT, FakeNewsNet, LIAR [5], others) and evaluate with
   leave-one-dataset-out testing.
-- Hyper-parameter tuning with cross-validation; word/character n-grams; probability calibration.
+- Model selection that targets generalisation (e.g. leave-one-dataset-out validation) instead
+  of in-dataset accuracy; removing further source boilerplate.
+- Character n-grams; probability calibration for the SVM.
 - Transformer-based models such as BERT [11].
 - Model-agnostic explanations with LIME [12] or SHAP [16].
 - Social-context, source-credibility and fact-checking-database features [4].
@@ -346,11 +434,13 @@ prediction") and never claims that an article is definitely fake or true.
 ## 18. Conclusion
 
 A complete, reproducible fake-news classification system was developed using TF-IDF features
-and three classic algorithms. Under identical conditions, the Linear SVM performed best on
-the ISOT test set (98.54% accuracy, 98.65% F1), Logistic Regression was close (97.72%), and
-Naive Bayes was fastest but least accurate (93.57%). Careful preprocessing (removing
-duplicates and a source tag that leaked the label, and fitting TF-IDF only on training data)
-produced a more honest evaluation. Explainability showed that the models mainly learn
+and three classic algorithms. Careful preprocessing (removing exact and near-duplicates and a
+source tag that leaked the label, fixing URL fragments, and fitting TF-IDF only on training
+data) produced an honest evaluation, and hyperparameter tuning with 5-fold cross-validation on
+the training set improved every model genuinely: the Linear SVM reached 99.38% accuracy and
+99.42% F1 on the untouched test set (from 98.68%), Logistic Regression 99.03% and Naive Bayes
+96.45%. Dimensionality reduction with TruncatedSVD (used instead of PCA, which is unsuitable
+for sparse TF-IDF) did not improve any model and was therefore not used. Explainability showed that the models mainly learn
 source-specific writing style, and the cross-dataset evaluation confirmed that the
 near-perfect in-dataset accuracy does not transfer to other news sources. Such systems are
 therefore best used as decision-support tools that prioritise articles for human

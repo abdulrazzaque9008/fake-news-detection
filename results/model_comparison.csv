@@ -1,4 +1,4 @@
-Algorithm,Accuracy,Precision,Recall,F1 Score,Training Time (s),Prediction Time (s)
-Logistic Regression,0.9772,0.9733,0.9847,0.979,0.2602,0.0022
-Naive Bayes,0.9356,0.9316,0.9503,0.9409,0.0191,0.0069
-SVM,0.9854,0.9834,0.9897,0.9865,0.2647,0.0026
+Algorithm,Accuracy,Precision,Recall,F1 Score,Model Fit Time (s),Training Time (s),Prediction Time (s)
+Logistic Regression,0.9903,0.9881,0.994,0.991,0.9567,78.6572,15.4083
+Naive Bayes,0.9645,0.9669,0.9673,0.9671,0.0897,81.6982,11.9038
+SVM,0.9938,0.9928,0.9957,0.9942,1.5247,82.1403,13.1557

@@ -10,12 +10,12 @@ from ui.navigation import go_to
 INTERPRETATION = """
 <ul style="margin:0;padding-left:1.1rem">
 <li><b>Real</b> articles in ISOT all come from Reuters. Logistic Regression and SVM learned Reuters'
-house style: <i>said</i>, <i>told</i>, <i>spokesman</i>, <i>statement</i>, weekdays (<i>tuesday</i>,
-<i>wednesday</i>).</li>
+house style, including word pairs: <i>said</i>, <i>said on</i>, <i>on tuesday</i>, <i>president donald</i>.</li>
 <li><b>Fake</b> articles come from various websites. The models learned their style:
-<i>video</i>, <i>watch</i>, <i>breaking</i>, <i>featured image</i>, <i>getty</i>, <i>pic</i>, <i>read</i>.</li>
-<li>Naive Bayes highlights words that appear almost <b>only</b> in one class, often world-news
-topics (<i>myanmar</i>, <i>catalonia</i>) found only in the Reuters articles.</li>
+<i>via</i>, <i>video</i>, <i>read more</i>, <i>breaking</i>, <i>featured image</i>, <i>watch</i>.</li>
+<li>Naive Bayes highlights terms that appear almost <b>only</b> in one class: photo credits
+(<i>getty images</i>, <i>century wire</i>) on the fake side and world-news topics or Reuters
+boilerplate on the real side.</li>
 </ul>
 """
 
@@ -53,8 +53,8 @@ def _render_local_explanation():
          "icon": "alert" if is_fake else "check", "tone": "danger" if is_fake else "real"},
         {"value": confidence, "label": confidence_label, "icon": "target", "tone": "cyan"},
         {"value": display_name(analysis["model"]), "label": "Selected model", "icon": "cpu", "tone": "violet"},
-        {"value": f"{result['known_words']:,}", "label": "Known words in the article", "icon": "grid",
-         "tone": "primary", "hint": "in the TF-IDF vocabulary"},
+        {"value": f"{result['known_words']:,}", "label": "Known terms in the article", "icon": "grid",
+         "tone": "primary", "hint": "words & word pairs in the vocabulary"},
     ])
 
     st.write("")
