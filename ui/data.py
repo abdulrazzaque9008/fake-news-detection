@@ -2,11 +2,12 @@
 data.py - the only place where the UI talks to the backend.
 
 * Result tables are read from results/ (written by the training/evaluation scripts).
-* Models and the TF-IDF vectorizer are loaded once from models/ and cached.
+* The three trained pipelines (cleaning + TF-IDF + model) are loaded once from models/ and cached.
 * Predictions and explanations call the existing functions in src/model_utils.py
   unchanged, so the web app gives exactly the same answers as the scripts.
 """
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -19,12 +20,11 @@ SRC_DIR = PROJECT_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from data_utils import MAX_FEATURES, RESULTS_DIR  # noqa: E402
+from data_utils import MODELS_DIR, RESULTS_DIR  # noqa: E402
 from model_utils import (  # noqa: E402
     MODEL_FILES,
     explain_article,
     load_models,
-    load_vectorizer,
     models_are_saved,
     predict_article,
 )
@@ -57,9 +57,32 @@ def comparison_table():
     return read_result("model_comparison.csv")
 
 
+def best_params():
+    """Tuned settings chosen by cross-validation (results/best_params.json), or None."""
+    path = RESULTS_DIR / "best_params.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
 def best_model_row(table):
-    """Best model = highest F1-score (same rule as train_all_models.py)."""
+    """Best model = the one chosen by cross-validated F1 on the training set (tune_models.py).
+
+    Falls back to the highest test F1 when no tuning results exist.
+    """
+    chosen = (best_params() or {}).get("best_model")
+    if chosen in set(table["Algorithm"]):
+        return table[table["Algorithm"] == chosen].iloc[0]
     return table.sort_values("F1 Score", ascending=False).iloc[0]
+
+
+def feature_description():
+    """Short text describing the TF-IDF features of the best model, e.g. '200,000 word & word-pair features'."""
+    params = best_params()
+    if not params:
+        return "50,000 word features"
+    tfidf = params["models"][params["best_model"]]["tfidf"]
+    kind = "word & word-pair" if tuple(tfidf.get("ngram_range", (1, 1))) == (1, 2) else "word"
+    size = tfidf.get("max_features")
+    return f"{size:,} {kind} features" if size else f"all {kind} features"
 
 
 def dataset_summary():
@@ -88,9 +111,14 @@ def models_ready():
 
 
 @st.cache_resource(show_spinner="Loading trained models…")
+def _load_models_cached(modified_times):
+    return load_models()
+
+
 def get_models():
-    """Load the TF-IDF vectorizer and the three trained models once per server."""
-    return load_vectorizer(), load_models()
+    """Load the three trained pipelines once; reload automatically after re-training."""
+    modified_times = tuple((MODELS_DIR / f).stat().st_mtime for f in MODEL_FILES.values())
+    return _load_models_cached(modified_times)
 
 
 def analyze_article(title, text, model_name):
@@ -98,12 +126,12 @@ def analyze_article(title, text, model_name):
 
     Returns a dict that the UI stores in st.session_state["analysis"].
     """
-    vectorizer, models = get_models()
+    models = get_models()
     model = models[model_name]
 
     start = time.perf_counter()
-    result = predict_article(title, text, model, vectorizer)
-    fake_words, real_words = explain_article(model, vectorizer, result["content"], n=10)
+    result = predict_article(title, text, model)
+    fake_words, real_words = explain_article(model, result["content"], n=10)
     elapsed_ms = (time.perf_counter() - start) * 1000
 
     return {
@@ -118,7 +146,7 @@ def analyze_article(title, text, model_name):
 
 
 __all__ = [
-    "MAX_FEATURES", "MODEL_NAMES", "display_name", "read_result", "comparison_table",
+    "best_params", "feature_description", "MODEL_NAMES", "display_name", "read_result", "comparison_table",
     "best_model_row", "dataset_summary", "confusion_matrix_for", "models_ready",
     "get_models", "analyze_article",
 ]

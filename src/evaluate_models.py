@@ -19,14 +19,12 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn.metrics import confusion_matrix
 
-from data_utils import RESULTS_DIR, prepare_dataset, split_data
+from data_utils import RESULTS_DIR, prepare_dataset, split_frame
 from model_utils import (
     MODEL_COLORS,
     load_models,
-    load_vectorizer,
     models_are_saved,
     plot_confusion_matrix,
-    train_and_evaluate,
 )
 
 METRICS = ["Accuracy", "Precision", "Recall", "F1 Score"]
@@ -137,12 +135,10 @@ if __name__ == "__main__":
         raise SystemExit("No saved models found. Run:  python src/train_all_models.py")
 
     data = prepare_dataset()
-    _, text_test, _, y_test = split_data(data)
+    _, test = split_frame(data)
+    X_test, y_test = test[["title", "text"]], test["label"]
 
-    vectorizer = load_vectorizer()
-    X_test = vectorizer.transform(text_test)
-
-    print("\nRe-evaluating the SAVED models on the test set:")
+    print("\nRe-evaluating the SAVED pipelines (raw title + text in, prediction out) on the test set:")
     matrices = {}
     for name, model in load_models().items():
         predictions = model.predict(X_test)

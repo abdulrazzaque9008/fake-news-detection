@@ -3,13 +3,13 @@
 import streamlit as st
 
 from ui import components as ui
-from ui.data import MAX_FEATURES, dataset_summary
+from ui.data import dataset_summary, feature_description
 from ui.icons import icon
 
 ARCHITECTURE = [
     ("database", "Dataset", "ISOT CSVs"),
     ("filter", "Preprocessing", "clean + dedupe"),
-    ("grid", "TF-IDF", f"{MAX_FEATURES:,} terms"),
+    ("grid", "TF-IDF", "tuned by CV"),
     ("split", "Train/Test Split", "80 / 20 stratified"),
     ("cpu", "ML Models", "LR · NB · SVM"),
     ("chart", "Evaluation", "metrics + matrices"),
@@ -63,7 +63,7 @@ def render():
          "<li><b>Linear SVM</b> (LinearSVC): maximum-margin linear boundary</li></ul>"),
         ("grid", "cyan", "Feature Engineering",
          "<p>Title + text are lowercased; URLs, HTML, numbers and symbols are removed, as well as the "
-         f"\"(Reuters)\" source tag. <b>TF-IDF</b> turns each article into {MAX_FEATURES:,} word weights "
+         f"\"(Reuters)\" source tag. <b>TF-IDF</b> turns each article into {feature_description()} "
          "(English stop words removed), fitted on the training text only.</p>"),
         ("chart", "violet", "Evaluation Methodology",
          "<p>Stratified 80/20 split with a fixed random seed; the same split and features for every model. "

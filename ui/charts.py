@@ -204,3 +204,58 @@ def cross_dataset_bars(df):
     fig.update_yaxes(range=[0, 108], ticksuffix="%", title_text="Accuracy")
     fig.update_xaxes(showgrid=False)
     return _style(fig, height=400, title="Accuracy by test set")
+
+
+# ---------------------------------------------------------------------------
+# Optimization (tuning + dimensionality reduction)
+# ---------------------------------------------------------------------------
+def before_after_chart(df, metric="F1 Score"):
+    """Dumbbell chart: test score of the original settings vs the tuned settings, per model."""
+    fig = go.Figure()
+    for name in dict.fromkeys(df["Algorithm"]):
+        sub = df[df["Algorithm"] == name].set_index("Stage")
+        before = sub.loc["Before (baseline)", metric] * 100
+        after = sub.loc["After (tuned)", metric] * 100
+        label = display_name(name)
+        fig.add_trace(go.Scatter(x=[before, after], y=[label, label], mode="lines",
+                                 line=dict(color="#475569", width=3), showlegend=False, hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=[before], y=[label], mode="markers", name="Before (original settings)",
+                                 marker=dict(size=13, color="#94A3B8", line=dict(color=SURFACE, width=2)),
+                                 showlegend=name == df["Algorithm"].iloc[0],
+                                 hovertemplate=f"<b>{label}</b><br>before: %{{x:.2f}}%<extra></extra>"))
+        fig.add_trace(go.Scatter(x=[after], y=[label], mode="markers+text", name="After (tuned)",
+                                 marker=dict(size=15, color=MODEL_COLORS[name], line=dict(color=SURFACE, width=2)),
+                                 text=[f"{after:.2f}%"], textposition="middle right",
+                                 showlegend=name == df["Algorithm"].iloc[0],
+                                 hovertemplate=f"<b>{label}</b><br>after: %{{x:.2f}}%<extra></extra>"))
+    low = df[metric].min() * 100
+    fig.update_xaxes(range=[low - 1, 100.3], ticksuffix="%", title_text=f"Test {metric}")
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    return _style(fig, height=290, title=f"Before vs after tuning · test {metric}")
+
+
+def svd_cv_chart(df):
+    """Cross-validated F1 (mean ± std) per variant: baseline, tuned TF-IDF, TF-IDF + TruncatedSVD."""
+    def variant_label(row):
+        if row["Variant"].startswith("Baseline"):
+            return "Original TF-IDF"
+        if row["Variant"].startswith("Tuned TF-IDF (no"):
+            return "Tuned TF-IDF"
+        return f"+ SVD {int(float(row['Components']))}"
+
+    data = df.assign(Label=df.apply(variant_label, axis=1))
+    order = list(dict.fromkeys(data["Label"]))
+    fig = go.Figure()
+    for name in dict.fromkeys(data["Algorithm"]):
+        sub = data[data["Algorithm"] == name].set_index("Label").reindex(order)
+        fig.add_trace(go.Scatter(
+            x=order, y=sub["CV F1"] * 100, mode="markers", name=display_name(name),
+            error_y=dict(type="data", array=sub["CV F1 std"] * 100, thickness=1.5, width=4,
+                         color=MODEL_COLORS[name]),
+            marker=dict(size=13, color=MODEL_COLORS[name], line=dict(color=SURFACE, width=2)),
+            hovertemplate=f"<b>{display_name(name)}</b><br>%{{x}}<br>CV F1 %{{y:.2f}}%<extra></extra>",
+        ))
+    fig.update_layout(scattermode="group", scattergap=0.55)
+    fig.update_yaxes(ticksuffix="%", title_text="5-fold CV F1 (training set)")
+    fig.update_xaxes(showgrid=False)
+    return _style(fig, height=380, title="Original vs tuned TF-IDF vs TF-IDF + TruncatedSVD")

@@ -22,3 +22,6 @@ Thumbs.db
 
 # Streamlit local secrets
 .streamlit/secrets.toml
+
+# Cached prepared dataset (re-created automatically)
+dataset/processed/

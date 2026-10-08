@@ -7,21 +7,23 @@ Run from the project folder:
 Multinomial Naive Bayes is the classic Naive Bayes variant for text: it models
 how often each word appears in each class. It is designed for word counts but
 also works well with TF-IDF values, which are "weighted counts".
+It needs NON-NEGATIVE features, which matters for TruncatedSVD (see tune_models.py).
 """
 
 from sklearn.naive_bayes import MultinomialNB
 
-from data_utils import get_features
-from model_utils import train_and_evaluate
+# Original (untuned) setting, used as the "before" baseline
+BASELINE_PARAMS = {"alpha": 1.0}
+
+# alpha = smoothing. alpha=1 is Laplace smoothing; smaller values trust the
+# observed word frequencies more. Tried with 5-fold cross-validation.
+PARAM_GRID = {"alpha": [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0]}
 
 
-def build_model():
-    # alpha=1.0 is Laplace smoothing: a word never seen in one class
-    # does not get probability 0 (which would cancel out all other evidence)
-    return MultinomialNB(alpha=1.0)
+def build_model(**params):
+    return MultinomialNB(**(params or BASELINE_PARAMS))
 
 
 if __name__ == "__main__":
-    X_train, X_test, y_train, y_test, vectorizer, _ = get_features()
-    print("\nTraining Naive Bayes...")
-    train_and_evaluate("Naive Bayes", build_model(), X_train, X_test, y_train, y_test)
+    from pipelines import train_single_model
+    train_single_model("Naive Bayes")

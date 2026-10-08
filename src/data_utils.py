@@ -15,10 +15,13 @@ Pipeline:
     -> fit TF-IDF on the TRAINING text only -> transform train and test
 """
 
+import json
 import re
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.model_selection import train_test_split
 
@@ -27,6 +30,7 @@ from sklearn.model_selection import train_test_split
 # ---------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATASET_DIR = PROJECT_ROOT / "dataset" / "ISOT"
+PROCESSED_DIR = PROJECT_ROOT / "dataset" / "processed"   # cache of the prepared dataset
 MODELS_DIR = PROJECT_ROOT / "models"
 RESULTS_DIR = PROJECT_ROOT / "results"
 
@@ -35,8 +39,12 @@ RESULTS_DIR = PROJECT_ROOT / "results"
 # ---------------------------------------------------------------------------
 RANDOM_STATE = 42          # makes shuffling/splitting repeatable
 TEST_SIZE = 0.20           # 80% training, 20% testing
-MAX_FEATURES = 50000       # keep the 50,000 most frequent words
+MAX_FEATURES = 50000       # baseline TF-IDF vocabulary size (tuned settings: results/best_params.json)
 LABEL_NAMES = {0: "Fake", 1: "Real"}
+
+NEAR_DUPLICATE_THRESHOLD = 0.9   # cosine similarity above which two articles count as copies
+REMOVE_PHOTO_CREDITS = False     # see preprocessing_comparison.py: optional, off by default
+PREP_VERSION = "v2-url-fix-near-dup-0.9"   # change this to invalidate the dataset cache
 
 
 # ---------------------------------------------------------------------------
@@ -72,13 +80,31 @@ def remove_source_tags(text):
     return REUTERS_DATELINE.sub("", text)
 
 
+# URLs, including ones without http/www such as "pic.twitter.com/4FPAe2KypA" or
+# "breitbart.com/news". The old pattern missed these, so they turned into junk
+# tokens ("pic", "twitter", "com", "fpae") that the model then learned.
+URL_PATTERN = re.compile(
+    r"https?://\S+|www\.\S+|pic\.twitter\.com/\S+"
+    r"|\b[\w.-]+\.(?:com|org|net|gov|edu|co|uk|ly|me|tv|info|news)(?:/\S*)?",
+    flags=re.IGNORECASE,
+)
+
+# Photo-credit boilerplate of the fake-news websites ("Featured image via Getty Images").
+# Like the Reuters tag it describes the page, not the story. Removing it is optional
+# (REMOVE_PHOTO_CREDITS) because cross-validation showed it is a small shortcut signal.
+PHOTO_CREDIT_PATTERN = re.compile(
+    r"featured image[^.\n]*|image via[^.\n]*|photo by[^.\n]*|getty images|image credit[^.\n]*",
+    flags=re.IGNORECASE,
+)
+
+
 def clean_text(text):
-    """Basic text cleaning (same steps as the original preprocess_data.py)."""
+    """Basic text cleaning (same steps as the original preprocess_data.py, improved URL removal)."""
     # Convert text to lowercase ("Trump" and "trump" become the same word)
     text = text.lower()
 
-    # Remove URLs
-    text = re.sub(r"http\S+|www\S+|https\S+", "", text)
+    # Remove URLs (also bare domains and pic.twitter.com links)
+    text = URL_PATTERN.sub(" ", text)
 
     # Remove HTML tags
     text = re.sub(r"<.*?>", "", text)
@@ -92,28 +118,93 @@ def clean_text(text):
     return text
 
 
-def build_content(title, text):
+def build_content(title, text, remove_photo_credits=None):
     """Turn one article (title + body) into the cleaned string the model sees.
 
     This function is used for training AND for predicting new articles,
     so a custom article is processed exactly like the training articles.
     """
+    if remove_photo_credits is None:
+        remove_photo_credits = REMOVE_PHOTO_CREDITS
     title = "" if pd.isna(title) else str(title)
     text = "" if pd.isna(text) else str(text)
-    content = clean_text(title + " " + remove_source_tags(text))
+    combined = title + " " + remove_source_tags(text)
+    if remove_photo_credits:
+        combined = PHOTO_CREDIT_PATTERN.sub(" ", combined)
+    content = clean_text(combined)
     # Also drop the word "reuters" anywhere else, for Fake and Real alike
     content = REUTERS_WORD.sub("", content)
     return re.sub(r"\s+", " ", content).strip()
 
 
-def prepare_dataset(verbose=True):
+class TextPreprocessor(BaseEstimator, TransformerMixin):
+    """First step of every saved model pipeline: raw article -> cleaned text.
+
+    Input: a DataFrame with "title" and "text" columns, or a list of strings
+    (treated as article text without a title). Output: list of cleaned strings.
+    It learns nothing from data (fit does nothing), so it cannot leak information.
+    """
+
+    def __init__(self, remove_photo_credits=False):
+        self.remove_photo_credits = remove_photo_credits
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        if isinstance(X, pd.DataFrame):
+            pairs = zip(X["title"], X["text"])
+        else:
+            pairs = (("", text) for text in X)
+        return [build_content(title, text, self.remove_photo_credits) for title, text in pairs]
+
+
+def find_near_duplicates(contents, threshold=NEAR_DUPLICATE_THRESHOLD, chunk_size=2000):
+    """Return a boolean array: True for every article that is a near-copy of an EARLIER article.
+
+    Two articles are near-copies when the cosine similarity of their TF-IDF vectors is
+    >= threshold (e.g. the same story re-published with a few words changed). This uses
+    only the text, never the labels, so it is safe to run before the train/test split.
+    """
+    vectors = TfidfVectorizer(stop_words="english", max_features=MAX_FEATURES,
+                              dtype=np.float32).fit_transform(contents)
+    is_copy = np.zeros(vectors.shape[0], dtype=bool)
+    for start in range(0, vectors.shape[0], chunk_size):
+        similarity = (vectors[start:start + chunk_size] @ vectors.T).toarray()
+        for row in range(similarity.shape[0]):
+            similarity[row, start + row:] = 0      # compare only with earlier articles
+        is_copy[start:start + chunk_size] = similarity.max(axis=1) >= threshold
+    return is_copy
+
+
+def _cache_key():
+    sources = [DATASET_DIR / "Fake.csv", DATASET_DIR / "True.csv"]
+    return {"version": PREP_VERSION, "photo_credits": REMOVE_PHOTO_CREDITS,
+            "threshold": NEAR_DUPLICATE_THRESHOLD,
+            "sources": [round(p.stat().st_mtime) for p in sources]}
+
+
+def prepare_dataset(verbose=True, use_cache=True):
     """Load, label, combine, clean and de-duplicate the ISOT dataset.
+
+    Steps: build cleaned content -> drop empty -> drop exact duplicates ->
+    drop contradictory copies -> drop near-duplicates (cosine >= 0.9).
+    The result is cached in dataset/processed/ because the near-duplicate
+    search takes a few minutes.
 
     Returns a DataFrame with the columns: title, text, subject, date,
     label, content (the cleaned text used by the models).
     """
+    cache_file, key_file = PROCESSED_DIR / "isot_prepared.pkl", PROCESSED_DIR / "cache_key.json"
+    if use_cache and cache_file.exists() and key_file.exists():
+        if json.loads(key_file.read_text()) == _cache_key():
+            data = pd.read_pickle(cache_file)
+            if verbose:
+                _print_summary(data, data.attrs.get("counts", {}))
+            return data
+
     data = load_raw_dataset()
-    original_count = len(data)
+    counts = {"loaded": len(data)}
 
     data["content"] = [
         build_content(title, text) for title, text in zip(data["title"], data["text"])
@@ -121,25 +212,44 @@ def prepare_dataset(verbose=True):
 
     # Remove rows that became empty after cleaning
     data = data[data["content"].str.len() > 0]
-    after_empty = len(data)
+    counts["empty"] = counts["loaded"] - len(data)
 
     # Remove duplicate articles. ISOT contains thousands of copies; if one copy
     # lands in training and another in testing, the test score is inflated.
+    before = len(data)
     data = data.drop_duplicates(subset="content", keep="first")
 
     # If the same text appears with BOTH labels it is contradictory, drop it.
     conflicting = data.duplicated(subset="content", keep=False)
     data = data[~conflicting].reset_index(drop=True)
+    counts["duplicates"] = before - len(data)
 
+    # Remove near-duplicates: same story with small edits (leakage between train and test)
     if verbose:
-        print(f"Articles loaded              : {original_count}")
-        print(f"Removed (empty after cleaning): {original_count - after_empty}")
-        print(f"Removed (duplicates)          : {after_empty - len(data)}")
-        print(f"Articles used                 : {len(data)}")
-        counts = data["label"].value_counts().sort_index()
-        print(f"  Fake (0): {counts[0]}   Real (1): {counts[1]}")
+        print("Searching for near-duplicate articles (takes a few minutes, result is cached)...")
+    is_copy = find_near_duplicates(data["content"])
+    data = data[~is_copy].reset_index(drop=True)
+    counts["near_duplicates"] = int(is_copy.sum())
+    counts["used"] = len(data)
+    data.attrs["counts"] = counts
 
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    data.to_pickle(cache_file)
+    key_file.write_text(json.dumps(_cache_key()))
+    if verbose:
+        _print_summary(data, counts)
     return data
+
+
+def _print_summary(data, counts):
+    if counts:
+        print(f"Articles loaded               : {counts['loaded']}")
+        print(f"Removed (empty after cleaning): {counts['empty']}")
+        print(f"Removed (duplicates)          : {counts['duplicates']}")
+        print(f"Removed (near-duplicates)     : {counts['near_duplicates']}")
+    print(f"Articles used                 : {len(data)}")
+    label_counts = data["label"].value_counts().sort_index()
+    print(f"  Fake (0): {label_counts[0]}   Real (1): {label_counts[1]}")
 
 
 # ---------------------------------------------------------------------------
@@ -159,9 +269,22 @@ def split_data(data):
     )
 
 
-def create_vectorizer():
-    """The TF-IDF settings used for every model."""
-    return TfidfVectorizer(stop_words="english", max_features=MAX_FEATURES)
+def split_frame(data):
+    """Same 80/20 split as split_data(), but returns the full rows (title, text, content, label).
+
+    The saved model pipelines start from the raw title + text, so they are trained on these rows.
+    """
+    return train_test_split(
+        data, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=data["label"]
+    )
+
+
+BASELINE_TFIDF_PARAMS = {"stop_words": "english", "max_features": MAX_FEATURES}
+
+
+def create_vectorizer(**params):
+    """TF-IDF vectorizer. Without arguments: the original (baseline) settings."""
+    return TfidfVectorizer(**(params or BASELINE_TFIDF_PARAMS))
 
 
 def get_features(verbose=True):

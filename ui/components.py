@@ -10,7 +10,7 @@ import re
 
 import streamlit as st
 
-from ui.data import MAX_FEATURES, display_name
+from ui.data import display_name, feature_description
 from ui.icons import icon
 from ui.theme import MODEL_COLORS
 
@@ -115,9 +115,9 @@ def render_disclaimer():
 PIPELINE_STAGES = [
     ("database", "News Data", "ISOT dataset: fake & real articles, labelled 0 / 1", "primary"),
     ("filter", "Text Cleaning", "Lowercase, strip URLs/HTML/symbols, remove source tags & duplicates", "cyan"),
-    ("grid", "TF-IDF Vectorization", f"{MAX_FEATURES:,} word features, fitted on training text only", "violet"),
-    ("cpu", "Model Training", "Logistic Regression, Naive Bayes and Linear SVM on the same split", "primary"),
-    ("target", "Prediction", "Same cleaning + saved vectorizer applied to any new article", "cyan"),
+    ("grid", "TF-IDF Vectorization", f"{feature_description()}, fitted on training text only", "violet"),
+    ("cpu", "Model Training", "LR, Naive Bayes and Linear SVM, tuned with 5-fold cross-validation", "primary"),
+    ("target", "Prediction", "One saved pipeline: same cleaning + TF-IDF applied to any new article", "cyan"),
     ("lightbulb", "Explainability", "Word weights show which terms pushed the decision", "violet"),
 ]
 
@@ -163,7 +163,7 @@ def render_best_banner(row):
     )
     render_html(
         f'<div class="fx-banner fx-anim"><div class="fx-icon fx-tone-success" style="width:52px;height:52px">'
-        f'{icon("trophy", 26)}</div><div><div class="fx-banner-label">BEST MODEL · HIGHEST F1</div>'
+        f'{icon("trophy", 26)}</div><div><div class="fx-banner-label">BEST MODEL · CHOSEN BY CROSS-VALIDATION</div>'
         f'<div class="fx-banner-title">{esc(display_name(row["Algorithm"]))}</div></div>'
         f'<div class="fx-banner-stats">{stats}</div></div>'
     )
