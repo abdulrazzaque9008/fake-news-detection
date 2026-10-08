@@ -17,7 +17,6 @@
       "clf": {
         "C": 1000.0
       },
-      "svd_components": null,
       "cv_f1_mean": 0.99212,
       "cv_f1_std": 0.00125,
       "cv_accuracy_mean": 0.99148,
@@ -37,7 +36,6 @@
       "clf": {
         "alpha": 0.0001
       },
-      "svd_components": null,
       "cv_f1_mean": 0.96432,
       "cv_f1_std": 0.00395,
       "cv_accuracy_mean": 0.96166,
@@ -57,7 +55,6 @@
       "clf": {
         "C": 9.0
       },
-      "svd_components": null,
       "cv_f1_mean": 0.99397,
       "cv_f1_std": 0.00062,
       "cv_accuracy_mean": 0.99349,

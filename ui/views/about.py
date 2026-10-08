@@ -65,8 +65,7 @@ def render():
          "<p>Title + text are lowercased; URLs (incl. pic.twitter.com links), HTML, numbers and symbols "
          "are removed, as well as the \"(Reuters)\" source tag; exact and near-duplicate articles are "
          f"dropped. <b>TF-IDF</b> turns each article into {feature_description()} (sublinear term "
-         "frequency), with settings chosen by cross-validation and fitted on the training text only. "
-         "TruncatedSVD was tested and not kept (lower CV score).</p>"),
+         "frequency), with settings chosen by cross-validation and fitted on the training text only.</p>"),
         ("chart", "violet", "Evaluation Methodology",
          "<p>Stratified 80/20 split with a fixed random seed. TF-IDF and model settings tuned with 5-fold "
          "cross-validation on the training set only; the test set is used once at the end. "

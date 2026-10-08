@@ -7,7 +7,6 @@ Run from the project folder:
 Multinomial Naive Bayes is the classic Naive Bayes variant for text: it models
 how often each word appears in each class. It is designed for word counts but
 also works well with TF-IDF values, which are "weighted counts".
-It needs NON-NEGATIVE features, which matters for TruncatedSVD (see tune_models.py).
 """
 
 from sklearn.naive_bayes import MultinomialNB

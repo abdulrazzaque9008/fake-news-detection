@@ -11,7 +11,7 @@ the explainability script and the Streamlit app:
     * predict_article()       - predict a brand-new article typed by the user
 
 Since the upgrade, every saved model is a full sklearn Pipeline
-(preprocessing -> TF-IDF -> [TruncatedSVD] -> classifier, see pipelines.py),
+(preprocessing -> TF-IDF -> classifier, see pipelines.py),
 so there is no separate vectorizer file any more.
 """
 
@@ -131,7 +131,7 @@ def plot_confusion_matrix(cm, title, file_path):
 # Saving and loading (joblib)
 # ---------------------------------------------------------------------------
 def save_model(name, pipeline):
-    """Save a complete pipeline (preprocessing + TF-IDF + [SVD] + classifier) as one file."""
+    """Save a complete pipeline (preprocessing + TF-IDF + classifier) as one file."""
     tfidf = pipeline.named_steps["tfidf"]
     # stop_words_ only lists the words that were thrown away; it is not needed
     # for transforming text and would make the file much bigger.
@@ -184,9 +184,6 @@ def word_weights(pipeline):
     * Logistic Regression and Linear SVM learn one weight per feature (coef_).
     * Naive Bayes learns P(word | class); we use log P(word | Real) - log P(word | Fake),
       which has the same meaning (it is exactly how Naive Bayes adds up the evidence).
-    * With TruncatedSVD the classifier weighs SVD components, not words. Every component
-      is a weighted mix of words (svd.components_), so the word weights are obtained by
-      projecting back: word_weights = components_.T @ component_weights.
     """
     clf = pipeline.named_steps["clf"]
     if hasattr(clf, "coef_"):
@@ -195,11 +192,6 @@ def word_weights(pipeline):
         weights = clf.feature_log_prob_[1] - clf.feature_log_prob_[0]
     else:
         raise ValueError("This model type does not expose weights.")
-
-    if "svd" in pipeline.named_steps:
-        if "scale" in pipeline.named_steps:      # MinMaxScaler: z = s * scale_ + min_
-            weights = weights * pipeline.named_steps["scale"].scale_
-        weights = pipeline.named_steps["svd"].components_.T @ weights
     return weights
 
 
@@ -218,8 +210,7 @@ def explain_article(pipeline, content, n=10):
 
     Contribution of a word = (its TF-IDF value in the article) x (model weight).
     For the linear models this decomposition is exact: the prediction score is the sum of
-    the contributions plus a constant. (With TruncatedSVD + Normalizer every contribution is
-    additionally divided by the length of the article's SVD vector, which keeps it exact.)
+    the contributions plus a constant.
     Returns (fake_words, real_words): lists of (word, contribution).
     """
     tfidf = pipeline.named_steps["tfidf"]
@@ -229,10 +220,6 @@ def explain_article(pipeline, content, n=10):
 
     indices = vector.indices
     contributions = vector.data * weights[indices]
-    if "svd" in pipeline.named_steps and vector.nnz:
-        norm = np.linalg.norm(pipeline.named_steps["svd"].transform(vector))
-        if norm > 0:
-            contributions = contributions / norm
     order = np.argsort(contributions)
 
     fake_words = [(words[indices[i]], contributions[i]) for i in order if contributions[i] < 0][:n]

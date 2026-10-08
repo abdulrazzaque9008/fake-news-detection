@@ -6,7 +6,6 @@ Builds the complete, saveable model pipelines:
     raw title + text
       -> TextPreprocessor      (cleaning: same function as for training data)
       -> TfidfVectorizer       (tuned settings, fitted on training text only)
-      -> [TruncatedSVD + Normalizer]   (only if cross-validation showed it helps)
       -> classifier            (Logistic Regression / Naive Bayes / Linear SVM, tuned)
 
 Because the cleaning and TF-IDF are INSIDE the pipeline:
@@ -18,9 +17,7 @@ The tuned settings live in results/best_params.json (written by tune_models.py).
 
 import json
 
-from sklearn.decomposition import TruncatedSVD
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import MinMaxScaler, Normalizer
 
 import logistic_regression
 import naive_bayes
@@ -45,13 +42,12 @@ BEST_PARAMS_FILE = RESULTS_DIR / "best_params.json"
 
 
 # ---------------------------------------------------------------------------
-# Settings ("specs"): which TF-IDF, SVD and classifier parameters a pipeline uses
+# Settings ("specs"): which TF-IDF and classifier parameters a pipeline uses
 # ---------------------------------------------------------------------------
 def baseline_spec(name):
     """The original, untuned configuration (the "before" in before/after comparisons)."""
     return {"tfidf": dict(BASELINE_TFIDF_PARAMS),
-            "clf": dict(MODEL_MODULES[name].BASELINE_PARAMS),
-            "svd_components": None}
+            "clf": dict(MODEL_MODULES[name].BASELINE_PARAMS)}
 
 
 def _tfidf_from_json(params):
@@ -74,35 +70,18 @@ def tuned_spec(name):
     if best is None or name not in best.get("models", {}):
         return baseline_spec(name), False
     entry = best["models"][name]
-    return {"tfidf": _tfidf_from_json(entry["tfidf"]), "clf": entry["clf"],
-            "svd_components": entry.get("svd_components")}, True
+    return {"tfidf": _tfidf_from_json(entry["tfidf"]), "clf": entry["clf"]}, True
 
 
 # ---------------------------------------------------------------------------
 # Building pipelines
 # ---------------------------------------------------------------------------
-def reduction_steps(name, n_components):
-    """TruncatedSVD (+ the steps each classifier needs after it).
-
-    * Normalizer: SVD components of long and short articles have very different sizes;
-      scaling each article's vector to length 1 is the standard LSA practice.
-    * MinMaxScaler (Naive Bayes only): SVD outputs negative values, which
-      MultinomialNB cannot accept, so components are rescaled to the range 0..1.
-    """
-    steps = [("svd", TruncatedSVD(n_components=n_components, random_state=RANDOM_STATE)),
-             ("normalize", Normalizer())]
-    if name == "Naive Bayes":
-        steps.append(("scale", MinMaxScaler(clip=True)))
-    return steps
-
-
 def build_pipeline(name, spec):
-    steps = [("preprocess", TextPreprocessor(remove_photo_credits=REMOVE_PHOTO_CREDITS)),
-             ("tfidf", create_vectorizer(**spec["tfidf"]))]
-    if spec.get("svd_components"):
-        steps += reduction_steps(name, spec["svd_components"])
-    steps.append(("clf", MODEL_MODULES[name].build_model(**spec["clf"])))
-    return Pipeline(steps)
+    return Pipeline([
+        ("preprocess", TextPreprocessor(remove_photo_credits=REMOVE_PHOTO_CREDITS)),
+        ("tfidf", create_vectorizer(**spec["tfidf"])),
+        ("clf", MODEL_MODULES[name].build_model(**spec["clf"])),
+    ])
 
 
 def describe(spec):
@@ -111,8 +90,6 @@ def describe(spec):
     parts = [f"ngrams={t.get('ngram_range', (1, 1))}", f"max_features={t.get('max_features')}",
              f"stop_words={t.get('stop_words')}", f"sublinear_tf={t.get('sublinear_tf', False)}",
              f"min_df={t.get('min_df', 1)}"]
-    if spec.get("svd_components"):
-        parts.append(f"TruncatedSVD={spec['svd_components']}")
     parts.append(", ".join(f"{k}={v}" for k, v in spec["clf"].items()))
     return " | ".join(parts)
 

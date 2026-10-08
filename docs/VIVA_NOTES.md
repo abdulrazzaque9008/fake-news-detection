@@ -17,8 +17,7 @@ All numbers come from actually running the project code (see `results/`).
 > Reuters source tag that acted as a shortcut, and converted the text to numbers with
 > TF-IDF. We trained three algorithms (Logistic Regression, Naive Bayes and Linear SVM)
 > on exactly the same 80/20 split, tuning TF-IDF and each model with 5-fold cross-validation
-> on the training set only. TruncatedSVD (dimensionality reduction) was tested but scored lower,
-> so it is not used. The tuned Linear SVM performed best: 99.38% test accuracy and 99.42% F1
+> on the training set only. The tuned Linear SVM performed best: 99.38% test accuracy and 99.42% F1
 > (from 98.68% before tuning); Logistic Regression got 99.03% and Naive Bayes 96.45%.
 > Explainability showed the models
 > rely mostly on writing style, for example 'said' and weekdays for Reuters and 'video',
@@ -120,7 +119,7 @@ All numbers come from actually running the project code (see `results/`).
   cleaning (mostly fake articles).
 - **Why remove?** If one copy is in training and the other in testing, the model is tested on
   an article it has already seen: the score becomes too optimistic.
-- **Effect measured:** removing duplicates lowered SVM accuracy from 99.54% to 99.20%.
+- **Effect measured:** removing duplicates lowered SVM accuracy from 99.54% to 99.23%.
 
 ---
 
@@ -148,7 +147,7 @@ All numbers come from actually running the project code (see `results/`).
 - 99.2% of Real articles contain "(Reuters)"; almost no Fake ones do. A model could get very
   high accuracy just by looking for that one word. It would detect "Reuters vs. not
   Reuters", not fake news.
-- Removing it made the task honest: SVM went from 99.20% to 98.54%.
+- Removing it made the task honest: SVM went from 99.23% to 98.52%.
 - **Viva Q:** Isn't removing information cheating? **A:** No, the opposite. The tag reveals
   the *source*, which is how the dataset was labelled. Keeping it would let the model
   "cheat"; real-world fake articles won't politely lack a Reuters tag.
@@ -160,7 +159,7 @@ All numbers come from actually running the project code (see `results/`).
 ### 3.5 The `clean_text()` issue in the original code
 - Originally `preprocess_data.py` defined `clean_text()` but the model script never called
   it, so the model was trained on raw text. Now the cleaning lives in `data_utils.py` and
-  every script calls it. Measured effect of cleaning alone: very small (LR 98.67% → 98.70%),
+  every script calls it. Measured effect of cleaning alone: none for LR (98.67% → 98.67%),
   because TF-IDF already lowercases and splits on punctuation by itself.
 
 ---
@@ -477,7 +476,7 @@ Actual Real            18 (FN)      4143 (TP)
 
 ---
 
-## Part 12: Model optimisation (cross-validation, tuning, TruncatedSVD)
+## Part 12: Model optimisation (cross-validation and hyperparameter tuning)
 
 ### 12.1 Cross-validation
 - **What?** Instead of one validation split, the training set is cut into **k = 5 parts
@@ -516,24 +515,7 @@ Actual Real            18 (FN)      4143 (TP)
 - **Stop words kept** (for LR/SVM): words like "said", "on" are part of the writing style
   ("said on Tuesday"), which these models use.
 
-### 12.4 Dimensionality reduction: PCA vs TruncatedSVD
-- **What?** Compressing many features into a few combined ones ("components").
-- **Why not PCA?** PCA first subtracts the mean of every feature (centring). That turns the
-  sparse TF-IDF matrix (over 99% zeros) into a dense matrix of 30,854 × 50,000+ values,
-  gigabytes of memory, and destroys the sparse structure.
-- **TruncatedSVD** computes the same kind of projection **without centring**, works directly
-  on sparse data, and is the standard method for text (**Latent Semantic Analysis, LSA**).
-- **Our result (CV F1):** SVD with 100 / 300 / 500 components was *always worse* than plain
-  TF-IDF (SVM: 98.66 / 99.04 / 99.17% vs 99.40%; NB collapsed to 77-83% because its inputs had
-  to be rescaled). Reason: compressing 50,000 word features into a few hundred components loses
-  the individual-word detail that linear text models rely on, and linear models already handle
-  high-dimensional sparse data well. So **the final models do not use SVD**, following the
-  rule "keep whichever variant has the higher cross-validated score".
-- **Viva Q:** Did dimensionality reduction improve your model? **A:** No. We tested
-  TruncatedSVD (because PCA is unsuitable for sparse TF-IDF) with cross-validation; it lowered
-  F1 for all three models, so we kept the full TF-IDF features.
-
-### 12.5 scikit-learn Pipeline
+### 12.4 scikit-learn Pipeline
 - **What?** A chain of steps that behaves like one model:
   `TextPreprocessor → TfidfVectorizer → classifier` (`src/pipelines.py`).
 - **Why?** (1) In cross-validation the whole chain is re-fitted on each training fold, so
@@ -542,7 +524,7 @@ Actual Real            18 (FN)      4143 (TP)
 - **Viva Q:** How do you ensure a new article is processed like the training data? **A:** The
   saved file is the complete pipeline, including the cleaning step and the fitted TF-IDF.
 
-### 12.6 Before vs after (test set, used once)
+### 12.5 Before vs after (test set, used once)
 | Model | Accuracy before → after | F1 before → after |
 |---|---|---|
 | Logistic Regression | 97.90% → 99.03% | 98.07% → 99.10% |
@@ -579,8 +561,6 @@ Actual Real            18 (FN)      4143 (TP)
 | Can your system tell if news is true? | No. It predicts whether the text resembles the fake or real class in the training data; it does not verify facts. |
 | What is the main limitation? | Poor generalisation to other datasets (PolitiFact ~62-67%, GossipCop below baseline). |
 | What is cross-validation? | Splitting the training set into 5 folds and validating on each fold in turn; we used it to choose all settings without touching the test set. |
-| Why TruncatedSVD and not PCA? | PCA needs centred data, which makes sparse TF-IDF dense and huge; TruncatedSVD works directly on sparse data (LSA). |
-| Did TruncatedSVD help? | No, CV F1 was lower for all models (e.g. SVM 99.17% with 500 components vs 99.40% without), so it is not used. |
 | What gave the biggest improvement? | Word pairs (bigrams) in TF-IDF plus tuned regularisation (C / alpha). |
 | Why not 100% accuracy? | Real data has ambiguous articles; 100% would only come from leakage or overfitting. |
 | How would you improve it? | Train on multiple datasets, tune hyper-parameters, use n-grams or transformers, add source/social features, use LIME/SHAP. |

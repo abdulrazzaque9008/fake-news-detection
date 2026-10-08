@@ -39,7 +39,7 @@ explains their decisions, and tests whether they work on news from other sources
 ## Slide 4: Objectives
 1. Build a clean, leakage-free text-classification pipeline.
 2. Train and fairly compare Logistic Regression, Naive Bayes and Linear SVM.
-3. Tune TF-IDF and every model with cross-validation; test dimensionality reduction (TruncatedSVD).
+3. Tune TF-IDF and every model with cross-validation (training set only).
 4. Evaluate with Accuracy, Precision, Recall, F1, Confusion Matrix and training time.
 5. Explain predictions using word importance.
 6. Evaluate on a second dataset (FakeNewsNet).
@@ -67,7 +67,7 @@ explains their decisions, and tests whether they work on news from other sources
 ```
 ISOT → Labels → Combine → Clean text → Remove duplicates + near-duplicates
 → 80/20 stratified split
-→ 5-fold cross-validation on the TRAINING set: tune TF-IDF + model, test TruncatedSVD
+→ 5-fold cross-validation on the TRAINING set: tune TF-IDF + model
 → final pipeline per model: cleaning → TF-IDF (word pairs) → classifier
 → evaluate ONCE on the test set → Explain → Save pipeline (joblib) → Streamlit
 ```
@@ -91,19 +91,18 @@ SVM would be very slow on 31,000 articles."
 
 ---
 
-## Slide 8: Optimisation (cross-validation + dimensionality reduction)
+## Slide 8: Optimisation (cross-validation + hyperparameter tuning)
 5-fold stratified CV on 30,854 training articles; 17 TF-IDF settings × model grids.
 
-| Model | CV F1 original | CV F1 tuned | + TruncatedSVD (500) |
+| Model | CV F1 original | CV F1 tuned | Tuned setting |
 |---|---|---|---|
-| Logistic Regression | 97.88% | **99.21%** | 99.12% |
-| Naive Bayes | 93.86% | **96.43%** | 77.37% |
-| Linear SVM | 98.58% | **99.40%** | 99.17% |
+| Logistic Regression | 97.88% | **99.21%** | C = 1000 |
+| Naive Bayes | 93.86% | **96.43%** | alpha = 0.0001 |
+| Linear SVM | 98.58% | **99.40%** | C = 9 |
 
 - Biggest gain: **word pairs (bigrams)** + sublinear TF + tuned `C` / `alpha`
-- **TruncatedSVD, not PCA:** PCA needs centred data → sparse TF-IDF becomes dense (GBs);
-  TruncatedSVD (LSA) works on sparse data
-- SVD scored lower for every model → **final models use TF-IDF without reduction**
+- Grid extended automatically when the best value was at the edge of the grid
+- Test set never used for any choice
 - Chart: app → Model Comparison → Optimization tab
 
 ---
@@ -174,7 +173,7 @@ social-context features · multilingual support · cloud deployment
 
 **Conclusion:**
 - After cross-validated tuning, Linear SVM gave the best results: 99.38% accuracy, 99.42% F1
-  on ISOT (from 98.68%); TruncatedSVD did not help, so it is not used.
+  on ISOT (from 98.68%).
 - Careful preprocessing (dedup + near-dup removal, removing the Reuters shortcut,
   leakage-free TF-IDF, tuning on training data only) gives an honest evaluation.
 - Explainability and cross-dataset testing show that the models mostly learn source style,

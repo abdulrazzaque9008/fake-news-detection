@@ -8,7 +8,7 @@ What it does:
   1. Prepares the dataset once (load, label, clean, remove duplicates and near-duplicates)
   2. Splits it once into 80% training / 20% testing (same split for every model)
   3. For every model builds a complete pipeline:
-         preprocessing -> TF-IDF -> [TruncatedSVD] -> classifier
+         preprocessing -> TF-IDF -> classifier
      with the settings chosen by cross-validation (results/best_params.json).
      TF-IDF is fitted inside the pipeline on the training text only.
   4. Also trains the ORIGINAL (baseline) settings on the same split -> before/after table

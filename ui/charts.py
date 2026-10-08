@@ -207,7 +207,7 @@ def cross_dataset_bars(df):
 
 
 # ---------------------------------------------------------------------------
-# Optimization (tuning + dimensionality reduction)
+# Optimization (hyperparameter tuning)
 # ---------------------------------------------------------------------------
 def before_after_chart(df, metric="F1 Score"):
     """Dumbbell chart: test score of the original settings vs the tuned settings, per model."""
@@ -229,34 +229,7 @@ def before_after_chart(df, metric="F1 Score"):
                                  showlegend=name == df["Algorithm"].iloc[0],
                                  hovertemplate=f"<b>{label}</b><br>after: %{{x:.2f}}%<extra></extra>"))
     low = df[metric].min() * 100
-    fig.update_xaxes(range=[low - 1, 100.3], ticksuffix="%", title_text=f"Test {metric}")
+    fig.update_xaxes(range=[low - 1, 101.2], tickvals=[94, 95, 96, 97, 98, 99, 100], ticksuffix="%",
+                     title_text=f"Test {metric}")
     fig.update_yaxes(autorange="reversed", showgrid=False)
     return _style(fig, height=290, title=f"Before vs after tuning · test {metric}")
-
-
-def svd_cv_chart(df):
-    """Cross-validated F1 (mean ± std) per variant: baseline, tuned TF-IDF, TF-IDF + TruncatedSVD."""
-    def variant_label(row):
-        if row["Variant"].startswith("Baseline"):
-            return "Original TF-IDF"
-        if row["Variant"].startswith("Tuned TF-IDF (no"):
-            return "Tuned TF-IDF"
-        return f"+ SVD {int(float(row['Components']))}"
-
-    data = df.assign(Label=df.apply(variant_label, axis=1))
-    order = list(dict.fromkeys(data["Label"]))
-    fig = go.Figure()
-    for name in dict.fromkeys(data["Algorithm"]):
-        sub = data[data["Algorithm"] == name].set_index("Label").reindex(order)
-        fig.add_trace(go.Scatter(
-            x=order, y=sub["CV F1"] * 100, mode="markers", name=display_name(name),
-            error_y=dict(type="data", array=sub["CV F1 std"] * 100, thickness=1.5, width=4,
-                         color=MODEL_COLORS[name]),
-            marker=dict(size=13, color=MODEL_COLORS[name], line=dict(color=SURFACE, width=2)),
-            hovertemplate=f"<b>{display_name(name)}</b><br>%{{x}}<br>CV F1 %{{y:.2f}}%<extra></extra>",
-        ))
-    fig.update_layout(scattermode="group", scattergap=0.55)
-    low = (data["CV F1"] - data["CV F1 std"]).min() * 100
-    fig.update_yaxes(range=[low - 2, 100.5], ticksuffix="%", title_text="5-fold CV F1 (training set)")
-    fig.update_xaxes(showgrid=False)
-    return _style(fig, height=380, title="Original vs tuned TF-IDF vs TF-IDF + TruncatedSVD")

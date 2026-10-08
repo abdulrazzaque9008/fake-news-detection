@@ -116,7 +116,7 @@ def render():
 
 
 def _render_optimization():
-    """Before/after tuning, TF-IDF vs TruncatedSVD, and the settings chosen by cross-validation."""
+    """Before/after tuning and the settings chosen by cross-validation."""
     params = best_params()
     if params is None:
         ui.render_empty_state("Models not tuned yet",
@@ -125,7 +125,7 @@ def _render_optimization():
         return
     ui.render_callout(
         f"All settings were chosen with <b>5-fold stratified cross-validation on the "
-        f"{params['training_articles']:,} training articles only</b>. TF-IDF (and SVD) are re-fitted inside "
+        f"{params['training_articles']:,} training articles only</b>. TF-IDF is re-fitted inside "
         "every fold, and the test set was used once, after all choices were made.",
         title="How the models were tuned", kind="info", icon_name="sparkles",
     )
@@ -143,31 +143,11 @@ def _render_optimization():
         st.caption("Before = original TF-IDF and default model settings, retrained on exactly the same "
                    "cleaned data and split, so the difference comes from tuning alone.")
 
-    svd = read_result("svd_comparison.csv")
-    if svd is not None:
-        st.write("")
-        charts.show(charts.svd_cv_chart(svd), key="opt_svd")
-        ui.render_callout(
-            "<b>Why TruncatedSVD and not PCA?</b> PCA must first centre every feature, which turns the sparse "
-            "TF-IDF matrix (over 99% zeros) into a huge dense matrix. TruncatedSVD (Latent Semantic Analysis) "
-            "works directly on sparse data. Compressing tens of thousands of word features into a few hundred "
-            "components loses the individual-word detail these models rely on, so for each model the variant "
-            "with the higher cross-validated F1 was kept.",
-            kind="info", icon_name="layers",
-        )
-        svd_test = read_result("svd_test_results.csv")
-        if svd_test is not None:
-            st.write("")
-            ui.render_table(svd_test, percent_cols=["CV F1", "Accuracy", "Precision", "Recall", "F1 Score"],
-                            number_formats={"Features": "{:,}", "Training Time (s)": "{:.1f}"})
-            st.caption("Test-set results of both variants (reported only; the choice was made by CV).")
-
     rows = []
     for name, entry in params["models"].items():
         t = entry["tfidf"]
         rows.append({
             "Model": name,
-            "Variant": f"TF-IDF + SVD ({entry['svd_components']})" if entry["svd_components"] else "TF-IDF only",
             "n-grams": "1-2" if list(t.get("ngram_range", [1, 1])) == [1, 2] else "1",
             "Max features": f"{t.get('max_features'):,}" if t.get("max_features") else "all",
             "Stop words": t.get("stop_words") or "kept",

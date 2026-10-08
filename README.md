@@ -28,8 +28,8 @@ still work on news from a different source?
 3. Evaluate with accuracy, precision, recall, F1-score, confusion matrix and training time.
 4. Explain the models by showing which words push predictions towards Fake or Real.
 5. Test generalisation on a different dataset (FakeNewsNet), i.e. cross-dataset evaluation.
-6. Optimise TF-IDF and model hyperparameters with cross-validation, and test dimensionality
-   reduction (TruncatedSVD), without using the test set for any decision.
+6. Optimise TF-IDF and model hyperparameters with cross-validation, without using the test
+   set for any decision.
 7. Save the trained pipelines and provide a Streamlit web app for custom predictions.
 
 ## 3. Dataset
@@ -81,10 +81,10 @@ De-duplication      (empty, exact duplicates, near-duplicates with cosine ≥ 0.
 Train/test split    (80% / 20%, stratified, random_state = 42)
    ▼
 Hyperparameter tuning on the TRAINING set only (5-fold stratified cross-validation)
-   │   TF-IDF settings × model settings; TF-IDF + TruncatedSVD compared
+   │   TF-IDF settings × model settings
    ▼
 Final pipeline per model:  preprocessing → TF-IDF (n-grams 1-2) → classifier
-   ▼                       (TruncatedSVD tested but not kept: lower CV score)
+   ▼
 Evaluation once on the untouched test set → comparison, confusion matrices, charts
    ▼
 Explainability (word / word-pair weights)        Cross-dataset test (FakeNewsNet)
@@ -106,7 +106,7 @@ ML FAKE NEWS/
 │   └── FakeNewsNet/               (downloaded automatically, not in Git)
 ├── src/
 │   ├── data_utils.py              loading, cleaning, de-duplication, split, TextPreprocessor
-│   ├── pipelines.py               builds the full pipelines (preprocess → TF-IDF → [SVD] → model)
+│   ├── pipelines.py               builds the full pipelines (preprocess → TF-IDF → model)
 │   ├── model_utils.py             metrics, plots, saving/loading, explanations, prediction
 │   ├── check_dataset.py           Step 1  - inspect the CSV files
 │   ├── prepare_dataset.py         Step 2  - labels, combine, shuffle
@@ -120,8 +120,7 @@ ML FAKE NEWS/
 │   ├── evaluate_models.py         Step 10 - results files; re-checks saved pipelines
 │   ├── explainability.py          Step 11 - top words per class
 │   ├── cross_dataset_evaluation.py Step 12 - test on FakeNewsNet
-│   ├── tune_models.py             Step 13 - cross-validated tuning + TruncatedSVD comparison
-│   ├── dimensionality_reduction.py TruncatedSVD vs TF-IDF on the test set (report only)
+│   ├── tune_models.py             Step 13 - cross-validated hyperparameter tuning
 │   ├── preprocessing_comparison.py cleaning variants compared with cross-validation
 │   ├── pipeline_ablation.py       effect of each preprocessing/leakage fix and of tuning
 │   └── predict_news.py            predict a custom article from the terminal
@@ -138,8 +137,8 @@ ML FAKE NEWS/
 2. **Preprocess** title + text (`data_utils.build_content`).
 3. **Remove** empty, duplicate and near-duplicate articles (`data_utils.prepare_dataset`).
 4. **Split** 80/20 with stratification (`data_utils.split_frame`).
-5. **Tune** TF-IDF + model settings with 5-fold cross-validation on the training set; compare
-   TF-IDF with TF-IDF + TruncatedSVD (`tune_models.py` → `results/best_params.json`).
+5. **Tune** TF-IDF + model settings with 5-fold cross-validation on the training set
+   (`tune_models.py` → `results/best_params.json`).
 6. **Train** the final pipeline of each model on the full training set (`train_all_models.py`).
 7. **Evaluate** once on the untouched test set; save metrics, confusion matrices, charts.
 8. **Explain** using model word weights (`explainability.py`).
@@ -205,16 +204,8 @@ the other 4. Every setting is scored by its mean F1 over the 5 folds.
   (LR `C` ∈ {1, 10, 100}, NB `alpha` ∈ {0.001 … 1}, SVM `C` ∈ {0.1, 0.3, 1, 3}).
 * **Stage 1b:** if a best value is on the edge of its grid, the grid is extended (×3, ×10):
   LR `C` → 300, 1000; NB `alpha` → 0.000333, 0.0001; SVM `C` → 9, 30.
-* **Stage 2:** TF-IDF + **TruncatedSVD** (100, 300, 500 components) on each model's best TF-IDF.
-* **Decision:** per model, keep the variant with the higher mean CV F1; the best model is the
-  one with the highest CV F1. The test set plays no role in any choice.
-
-**Why TruncatedSVD instead of PCA?** PCA must first centre every feature, which turns the
-sparse TF-IDF matrix (over 99% zeros) into a dense 30,854 × 50,000+ matrix (gigabytes of
-memory). TruncatedSVD does the same kind of projection without centring and works directly
-on sparse data; for text it is called Latent Semantic Analysis (LSA). (Multinomial Naive
-Bayes cannot use SVD output directly because it contains negative values, so the components
-are rescaled to 0-1 with `MinMaxScaler` for that model.)
+* **Decision:** per model, keep the setting with the highest mean CV F1; the best model is
+  the one with the highest CV F1. The test set plays no role in any choice.
 
 `python src/train_all_models.py` then trains the chosen pipeline of each model on the full
 training set, and also re-trains the original settings on the same split (for before/after).
@@ -235,14 +226,14 @@ All numbers below were produced by running the scripts in this repository.
 
 ### Cross-validation (training set, 5 folds) - used for every decision
 
-| Algorithm | Original settings | Tuned TF-IDF | + SVD 100 | + SVD 300 | + SVD 500 | Kept |
-|---|---|---|---|---|---|---|
-| Logistic Regression | 97.88% | **99.21% ± 0.12** | 98.67% | 99.01% | 99.12% | TF-IDF only |
-| Naive Bayes | 93.86% | **96.43% ± 0.40** | 83.30% | 79.55% | 77.37% | TF-IDF only |
-| **Linear SVM** | 98.58% | **99.40% ± 0.06** | 98.66% | 99.04% | 99.17% | TF-IDF only |
+| Algorithm | Original settings | Tuned |
+|---|---|---|
+| Logistic Regression | 97.88% | **99.21% ± 0.12** |
+| Naive Bayes | 93.86% | **96.43% ± 0.40** |
+| **Linear SVM** | 98.58% | **99.40% ± 0.06** |
 
-(CV F1-score. TruncatedSVD compresses the features into a few hundred components and loses
-word-level detail; it never beat the plain TF-IDF, so it is not used in the final models.)
+(mean CV F1-score ± standard deviation over the 5 folds; `results/tuning_cv_results.csv`
+lists every setting tried.)
 
 ### Test set (7,714 articles, used once) - before vs after
 
@@ -273,22 +264,23 @@ estimate, which indicates the tuning did not overfit.
 
 ![Model comparison](results/model_comparison.png)
 
-### Effect of the pipeline fixes (ablation study, `src/pipeline_ablation.py`)
-Accuracy (%) as each fix is added to the original Step-7 pipeline:
+### Effect of the pipeline fixes and of tuning (ablation study, `src/pipeline_ablation.py`)
+Test accuracy (%) as each step is added to the original Step-7 pipeline:
 
 | Setting | Logistic Regression | Naive Bayes | SVM |
 |---|---|---|---|
 | 1. Original (TF-IDF fitted before split, raw text) | 98.69 | 93.85 | 99.53 |
 | 2. + TF-IDF fitted on training text only | 98.67 | 93.85 | 99.53 |
-| 3. + text cleaning | 98.70 | 93.78 | 99.54 |
-| 4. + duplicates removed | 98.45 | 93.77 | 99.20 |
-| 5. + "(Reuters)" removed (final) | **97.72** | **93.57** | **98.54** |
+| 3. + text cleaning | 98.67 | 93.57 | 99.54 |
+| 4. + exact duplicates removed | 98.44 | 93.70 | 99.23 |
+| 5. + "(Reuters)" removed | 97.72 | 93.41 | 98.52 |
+| 6. + near-duplicates removed (final data) | 97.90 | 93.79 | 98.68 |
+| 7. + tuned TF-IDF and hyperparameters (final) | **99.03** | **96.45** | **99.38** |
 
-The TF-IDF leakage had almost no measurable effect here, but fixing it is still the correct
-method. Removing duplicates and the Reuters shortcut lowered the scores. The final numbers
-are lower but more honest. (Setting 1 for Logistic Regression gave 98.69% here vs. 98.65%
-in the original Step-7 run; the small difference is most likely due to a different
-scikit-learn version.)
+Steps 1-6 make the evaluation honest; the high scores in steps 1-3 came partly from duplicates
+and the Reuters shortcut. Step 7 is the genuine improvement from cross-validated tuning.
+(Each setting with a different dataset size also has a different test set, so small
+differences between neighbouring rows are partly due to the split.)
 
 ### Cross-dataset evaluation (`src/cross_dataset_evaluation.py`)
 FakeNewsNet's public files contain **headlines only**, so headline-only versions of the tuned
@@ -401,8 +393,7 @@ The tuned settings are already stored in `results/best_params.json`, so step 1 d
 need to re-tune. Optional scripts:
 
 ```bash
-python src/tune_models.py --jobs 2           # re-run the cross-validated tuning (~45-60 min, ~4 GB RAM per job)
-python src/dimensionality_reduction.py       # TF-IDF vs TF-IDF + TruncatedSVD on the test set (~20 min)
+python src/tune_models.py --jobs 2           # re-run the cross-validated tuning (~30-45 min, ~4 GB RAM per job)
 python src/preprocessing_comparison.py       # cleaning variants compared with cross-validation
 python src/pipeline_ablation.py              # effect of every fix and of tuning
 python src/evaluate_models.py                # re-check the saved pipelines

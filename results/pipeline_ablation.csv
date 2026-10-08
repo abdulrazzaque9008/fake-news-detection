@@ -5,12 +5,18 @@ Setting,Algorithm,Articles,Test articles,Accuracy,F1 Score
 2. +Fit on train,Logistic Regression,44898,8980,0.9867,0.9862
 2. +Fit on train,Naive Bayes,44898,8980,0.9385,0.9356
 2. +Fit on train,SVM,44898,8980,0.9953,0.9951
-3. +Cleaning,Logistic Regression,44898,8980,0.987,0.9864
-3. +Cleaning,Naive Bayes,44898,8980,0.9378,0.9348
+3. +Cleaning,Logistic Regression,44898,8980,0.9867,0.9862
+3. +Cleaning,Naive Bayes,44898,8980,0.9357,0.9326
 3. +Cleaning,SVM,44898,8980,0.9954,0.9952
-4. +Deduplicate,Logistic Regression,38826,7766,0.9845,0.9857
-4. +Deduplicate,Naive Bayes,38826,7766,0.9377,0.9428
-4. +Deduplicate,SVM,38826,7766,0.992,0.9926
+4. +Deduplicate,Logistic Regression,38826,7766,0.9844,0.9856
+4. +Deduplicate,Naive Bayes,38826,7766,0.937,0.9422
+4. +Deduplicate,SVM,38826,7766,0.9923,0.9929
 5. +No Reuters,Logistic Regression,38826,7766,0.9772,0.979
-5. +No Reuters,Naive Bayes,38826,7766,0.9357,0.941
-5. +No Reuters,SVM,38826,7766,0.9854,0.9865
+5. +No Reuters,Naive Bayes,38826,7766,0.9341,0.9394
+5. +No Reuters,SVM,38826,7766,0.9852,0.9863
+6. +Near-dups,Logistic Regression,38568,7714,0.979,0.9807
+6. +Near-dups,Naive Bayes,38568,7714,0.9379,0.9432
+6. +Near-dups,SVM,38568,7714,0.9868,0.9878
+7. +Tuned,Logistic Regression,38568,7714,0.9903,0.991
+7. +Tuned,Naive Bayes,38568,7714,0.9645,0.9671
+7. +Tuned,SVM,38568,7714,0.9938,0.9942

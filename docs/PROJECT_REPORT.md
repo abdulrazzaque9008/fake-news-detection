@@ -18,9 +18,7 @@ was cleaned, de-duplicated (6,063 exact and 258 near-duplicates removed) and str
 source tag ("(Reuters)") that acted as a label shortcut, leaving 38,568 articles. Text was
 represented with TF-IDF features inside scikit-learn pipelines. TF-IDF settings and model
 hyperparameters were tuned with 5-fold stratified cross-validation on the training portion of
-a stratified 80/20 split only, and TF-IDF was compared with TF-IDF + TruncatedSVD (PCA being
-unsuitable for sparse data); dimensionality reduction lowered the cross-validated F1 for all
-models and was not kept. On the held-out test set of 7,714 articles, used once, the tuned
+a stratified 80/20 split only. On the held-out test set of 7,714 articles, used once, the tuned
 Linear SVM achieved the best performance (accuracy 99.38%, precision 99.28%, recall 99.57%,
 F1-score 99.42%, up from 98.68% accuracy with the original settings), followed by Logistic
 Regression (99.03%) and Naive Bayes (96.45%). Explainability analysis of the model weights
@@ -31,8 +29,8 @@ tuning did not improve this transfer. The tuned pipelines were saved with joblib
 in a Streamlit web application for live, explained predictions.
 
 **Keywords:** fake news detection, text classification, TF-IDF, logistic regression, naive
-Bayes, support vector machine, cross-validation, hyperparameter tuning, TruncatedSVD,
-explainability, cross-dataset evaluation
+Bayes, support vector machine, cross-validation, hyperparameter tuning, explainability,
+cross-dataset evaluation
 
 ---
 
@@ -63,11 +61,10 @@ or *real* class, and:
 1. Build a reproducible, leakage-free preprocessing and feature-extraction pipeline.
 2. Train Logistic Regression, Multinomial Naive Bayes and Linear SVM on the same data and split,
    with TF-IDF and model hyperparameters tuned by cross-validation on the training set only.
-3. Compare TF-IDF with TF-IDF + dimensionality reduction (TruncatedSVD) and keep the better variant.
-4. Evaluate with accuracy, precision, recall, F1-score, confusion matrix, training and prediction time.
-5. Provide global and per-article explanations based on word weights.
-6. Evaluate generalisation on the FakeNewsNet dataset.
-7. Persist the complete pipelines and provide a Streamlit web interface for custom predictions.
+3. Evaluate with accuracy, precision, recall, F1-score, confusion matrix, training and prediction time.
+4. Provide global and per-article explanations based on word weights.
+5. Evaluate generalisation on the FakeNewsNet dataset.
+6. Persist the complete pipelines and provide a Streamlit web interface for custom predictions.
 
 ## 4. Literature Overview
 
@@ -132,7 +129,6 @@ True.csv ┴─► label → combine → clean → drop empty / duplicates / nea
                                                                     │ test set (untouched)
    training set ─► tune_models.py: 5-fold stratified CV             │
                    TF-IDF grid × model grids (+ grid-edge extension)│
-                   TF-IDF vs TF-IDF + TruncatedSVD                  │
                    → results/best_params.json                       │
    training set ─► train_all_models.py: fit final pipelines ────────┴─► evaluate once
                    preprocess → TF-IDF → classifier                     → results/
@@ -146,12 +142,12 @@ Implementation modules:
 - `src/data_utils.py`: loading, labelling, preprocessing (`TextPreprocessor`), exact and
   near-duplicate removal (cached), train/test split.
 - `src/pipelines.py`: builds the complete pipelines from the tuned settings.
-- `src/tune_models.py`: cross-validated tuning and the TruncatedSVD comparison.
+- `src/tune_models.py`: cross-validated hyperparameter tuning.
 - `src/model_utils.py`: training/timing/metrics, confusion-matrix plots, joblib save/load,
   word weights, per-article explanation, prediction for new articles.
 - `src/logistic_regression.py`, `naive_bayes.py`, `svm.py`: model definitions and grids.
 - `src/train_all_models.py`, `evaluate_models.py`, `explainability.py`,
-  `cross_dataset_evaluation.py`, `dimensionality_reduction.py`, `preprocessing_comparison.py`,
+  `cross_dataset_evaluation.py`, `preprocessing_comparison.py`,
   `pipeline_ablation.py`, `predict_news.py`, `app.py`.
 
 ## 7. Preprocessing
@@ -213,7 +209,7 @@ Tuned: `C = 9`. A linear kernel was chosen because text data is high-dimensional
 close to linearly separable [8]; kernel SVMs scale poorly (at least quadratically) with the
 number of training documents, while LIBLINEAR [10] trains in about 1.5 s here.
 
-### 9.1 Hyperparameter optimisation and dimensionality reduction
+### 9.1 Hyperparameter optimisation
 
 All choices were made by **5-fold stratified cross-validation on the 30,854 training
 articles**; the test set was not used for any decision.
@@ -227,15 +223,9 @@ articles**; the test set was not used for any decision.
 2. **Stage 1b:** the best value of every model lay on the edge of its grid, so the grids were
    extended (LR `C` 300, 1000; NB `alpha` 0.000333, 0.0001; SVM `C` 9, 30). The resulting
    gains were small (≤ 0.06 points CV F1).
-3. **Stage 2:** each model's best TF-IDF was combined with **TruncatedSVD** (100, 300 and 500
-   components, followed by L2 normalisation, and min-max scaling for Naive Bayes, which cannot
-   accept negative inputs). PCA was not used: it requires centring the data, which turns the
-   sparse TF-IDF matrix into a dense matrix of tens of gigabytes; TruncatedSVD performs the same
-   kind of projection without centring and is the standard method for text (Latent Semantic
-   Analysis).
-4. **Decision rule:** for each model, keep the variant (TF-IDF only or TF-IDF + SVD) with the
-   higher mean CV F1; the best model is the one with the highest CV F1.
-5. **Check:** the exact final pipelines were cross-validated again with scikit-learn's
+3. **Decision rule:** for each model, keep the setting with the highest mean CV F1; the best
+   model is the one with the highest CV F1.
+4. **Check:** the exact final pipelines were cross-validated again with scikit-learn's
    `cross_validate` (`results/final_cv.csv`), reproducing the selection scores.
 
 ## 10. Experimental Setup
@@ -263,13 +253,13 @@ With TP/TN/FP/FN from the confusion matrix (positive = Real):
 
 ### 12.1 Cross-validation (training set) - basis of all decisions
 
-| Algorithm | Original settings | Tuned TF-IDF | + SVD 100 | + SVD 300 | + SVD 500 | Selected |
-|---|---|---|---|---|---|---|
-| Logistic Regression | 97.88% | **99.21% ± 0.12** | 98.67% | 99.01% | 99.12% | TF-IDF only |
-| Naive Bayes | 93.86% | **96.43% ± 0.40** | 83.30% | 79.55% | 77.37% | TF-IDF only |
-| Linear SVM | 98.58% | **99.40% ± 0.06** | 98.66% | 99.04% | 99.17% | TF-IDF only |
+| Algorithm | Original settings | Tuned |
+|---|---|---|
+| Logistic Regression | 97.88% | **99.21% ± 0.12** |
+| Naive Bayes | 93.86% | **96.43% ± 0.40** |
+| Linear SVM | 98.58% | **99.40% ± 0.06** |
 
-(mean 5-fold CV F1; `results/svd_comparison.csv`, all settings in `results/tuning_cv_results.csv`)
+(mean 5-fold CV F1 ± standard deviation; all settings in `results/tuning_cv_results.csv`)
 
 ### 12.2 Test set (7,714 articles, evaluated once)
 
@@ -307,7 +297,15 @@ Figures: `results/confusion_matrix_*.png`, `results/model_comparison.png`.
 
 ### 12.4 Ablation study: effect of each fix and of tuning
 
-ABLATION_TABLE_PLACEHOLDER
+| Setting | Articles | LR | NB | SVM |
+|---|---|---|---|---|
+| 1. Original pipeline (TF-IDF fitted before split, raw text) | 44,898 | 98.69 | 93.85 | 99.53 |
+| 2. + TF-IDF fitted on training text only | 44,898 | 98.67 | 93.85 | 99.53 |
+| 3. + text cleaning | 44,898 | 98.67 | 93.57 | 99.54 |
+| 4. + exact duplicates removed | 38,826 | 98.44 | 93.70 | 99.23 |
+| 5. + Reuters tag removed, improved URL removal | 38,826 | 97.72 | 93.41 | 98.52 |
+| 6. + near-duplicates removed (final data) | 38,568 | 97.90 | 93.79 | 98.68 |
+| 7. + tuned TF-IDF and hyperparameters (final) | 38,568 | **99.03** | **96.45** | **99.38** |
 
 (accuracy in %, `results/pipeline_ablation.csv`)
 
@@ -340,10 +338,6 @@ the headlines: PolitiFact 58.50% (LR), 59.42% (NB), 56.95% (SVM); GossipCop 31.4
   regularisation (larger `C`) / less smoothing (smaller `alpha`). Every choice was made by
   cross-validation; the test results agree closely with the CV estimates (SVM 99.42% vs
   99.40%), which indicates that the tuning did not overfit.
-- **Dimensionality reduction did not help.** TruncatedSVD with up to 500 components scored
-  below the full TF-IDF for every model (and much lower for Naive Bayes, whose input had to be
-  rescaled). Compressing 50,000 features into a few hundred components loses word-level
-  detail, and linear models already handle sparse high-dimensional data efficiently.
 - **Accuracy is not 100%**, and was deliberately not forced: the remaining errors would only
   disappear by tuning on the test set or by overfitting.
 - **Ablation:** fitting TF-IDF before the split had a negligible effect (≤0.02 points);
@@ -362,8 +356,7 @@ Each model is linear in the TF-IDF features, so each term (word or word pair) ha
 weight (Naive Bayes: `log P(t | real) − log P(t | fake)`). Global explanations sort the
 weights; local explanations (in the app) multiply the article's TF-IDF values by the weights.
 For these linear models the contributions plus a constant reproduce the model's score exactly
-(this was verified numerically; the decomposition also holds through TruncatedSVD by
-projecting the weights back with the SVD components).
+(this was verified numerically).
 
 | Model (tuned) | Top terms → Fake | Top terms → Real |
 |---|---|---|
@@ -391,7 +384,7 @@ automatically after re-training) and provides:
 
 1. **Overview**: hero section, headline KPIs, visual ML pipeline and links to every page.
 2. **Model Comparison**: model scorecards, metric charts, an **Optimization** tab (before/after
-   tuning, TF-IDF vs TruncatedSVD, chosen settings), confusion matrices, timing, ablation table.
+   tuning, chosen settings), confusion matrices, timing, ablation table.
 3. **Fake News Prediction**: headline and text input, model selection, "Analyze Article" button;
    output "POTENTIALLY FAKE" / "LIKELY REAL" with a confidence ring, class probabilities (LR, NB) or decision score
    (SVM), a warning for texts with few known words, and the words that pushed the prediction
@@ -439,8 +432,7 @@ source tag that leaked the label, fixing URL fragments, and fitting TF-IDF only 
 data) produced an honest evaluation, and hyperparameter tuning with 5-fold cross-validation on
 the training set improved every model genuinely: the Linear SVM reached 99.38% accuracy and
 99.42% F1 on the untouched test set (from 98.68%), Logistic Regression 99.03% and Naive Bayes
-96.45%. Dimensionality reduction with TruncatedSVD (used instead of PCA, which is unsuitable
-for sparse TF-IDF) did not improve any model and was therefore not used. Explainability showed that the models mainly learn
+96.45%. Explainability showed that the models mainly learn
 source-specific writing style, and the cross-dataset evaluation confirmed that the
 near-perfect in-dataset accuracy does not transfer to other news sources. Such systems are
 therefore best used as decision-support tools that prioritise articles for human
