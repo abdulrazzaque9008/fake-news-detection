@@ -10,3 +10,7 @@ font = "sans serif"
 [client]
 # Hide developer-only menu items (e.g. "Deploy") for a cleaner demo
 toolbarMode = "minimal"
+
+[browser]
+# Do not send anonymous usage statistics to Streamlit
+gatherUsageStats = false

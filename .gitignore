@@ -7,9 +7,11 @@ venv/
 .venv/
 env/
 
-# Trained models: re-create them with  python src/train_all_models.py
-# (pickled scikit-learn models depend on the installed scikit-learn version)
-models/*.pkl
+# Trained models: the three final pipelines ARE committed (the deployed app needs them;
+# they must be loaded with the scikit-learn version pinned in requirements.txt).
+# The separate vectorizer of the old model format must never be committed: if it
+# exists, the app treats the models as outdated.
+models/tfidf_vectorizer.pkl
 
 # Datasets downloaded automatically by the scripts
 dataset/FakeNewsNet/
@@ -20,8 +22,11 @@ dataset/FakeNewsNet/
 .DS_Store
 Thumbs.db
 
-# Streamlit local secrets
+# Secrets and environment files (never commit these)
 .streamlit/secrets.toml
+.env
+.env.*
+*.log
 
 # Cached prepared dataset (re-created automatically)
 dataset/processed/

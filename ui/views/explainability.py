@@ -4,7 +4,7 @@ import streamlit as st
 
 from ui import charts
 from ui import components as ui
-from ui.data import MODEL_NAMES, analyze_article, display_name, models_ready, read_result
+from ui.data import MODEL_NAMES, AnalysisError, display_name, models_ready, read_result, safe_analyze
 from ui.navigation import go_to
 
 INTERPRETATION = """
@@ -37,8 +37,11 @@ def _render_local_explanation():
     choice = st.segmented_control("Explain with model", MODEL_NAMES, format_func=display_name,
                                   default=analysis["model"], key="explain_model")
     if choice and choice != analysis["model"] and models_ready():
-        analysis = analyze_article(analysis["title"], analysis["text"], choice)
-        st.session_state["analysis"] = analysis
+        try:
+            analysis = safe_analyze(analysis["title"], analysis["text"], choice)
+            st.session_state["analysis"] = analysis
+        except AnalysisError as error:
+            st.error(str(error), icon=":material/error:")
 
     result = analysis["result"]
     if result["probability"] is not None:
