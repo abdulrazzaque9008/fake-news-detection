@@ -1,0 +1,15 @@
+# Not needed at runtime: keep the image small
+.git
+.gitignore
+dataset/
+docs/
+**/__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+.env
+.env.*
+.streamlit/secrets.toml
+models/tfidf_vectorizer.pkl
+*.log

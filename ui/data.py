@@ -8,6 +8,7 @@ data.py - the only place where the UI talks to the backend.
 """
 
 import json
+import logging
 import sys
 import time
 from pathlib import Path
@@ -28,6 +29,10 @@ from model_utils import (  # noqa: E402
     models_are_saved,
     predict_article,
 )
+
+logger = logging.getLogger("fake_news_app")
+
+MAX_ARTICLE_CHARS = 50_000   # longest input accepted from the web form (protects the shared server)
 
 MODEL_NAMES = list(MODEL_FILES)          # backend names: "Logistic Regression", "Naive Bayes", "SVM"
 DISPLAY_NAMES = {"SVM": "Linear SVM"}    # nicer labels for the UI only
@@ -121,6 +126,22 @@ def get_models():
     return _load_models_cached(modified_times)
 
 
+class AnalysisError(Exception):
+    """Raised when a prediction cannot be made; the message is safe to show to users."""
+
+
+def safe_analyze(title, text, model_name):
+    """analyze_article() with errors turned into an AnalysisError (details go to the server log)."""
+    try:
+        return analyze_article(title, text, model_name)
+    except Exception as exc:  # noqa: BLE001 - any failure must reach the user as a clear message
+        logger.exception("Prediction failed for model %s", model_name)
+        raise AnalysisError(
+            "The model could not analyse this article. If this keeps happening, the saved models may "
+            "be missing or incompatible: run python src/train_all_models.py and restart the app."
+        ) from exc
+
+
 def analyze_article(title, text, model_name):
     """Run the existing backend prediction + explanation for one article.
 
@@ -148,5 +169,5 @@ def analyze_article(title, text, model_name):
 __all__ = [
     "best_params", "feature_description", "MODEL_NAMES", "display_name", "read_result", "comparison_table",
     "best_model_row", "dataset_summary", "confusion_matrix_for", "models_ready",
-    "get_models", "analyze_article",
+    "get_models", "analyze_article", "safe_analyze", "AnalysisError", "MAX_ARTICLE_CHARS",
 ]

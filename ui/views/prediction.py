@@ -4,7 +4,15 @@ import streamlit as st
 
 from ui import charts
 from ui import components as ui
-from ui.data import MODEL_NAMES, analyze_article, comparison_table, display_name, models_ready
+from ui.data import (
+    MAX_ARTICLE_CHARS,
+    MODEL_NAMES,
+    AnalysisError,
+    comparison_table,
+    display_name,
+    models_ready,
+    safe_analyze,
+)
 from ui.navigation import link
 
 # Two short example articles written for this demo (not real news)
@@ -55,6 +63,27 @@ def _clear():
     _save_inputs()
 
 
+def _run_analysis(title, text, model_name):
+    """Validate the input, run the model and store the result (or show a clear error)."""
+    if not (title.strip() or text.strip()):
+        st.warning("Please enter a headline and/or article text first.", icon=":material/edit_note:")
+        return
+    try:
+        with st.spinner("Analyzing linguistic patterns…"):
+            analysis = safe_analyze(title, text, model_name)
+    except AnalysisError as error:
+        st.session_state.pop("analysis", None)
+        st.error(str(error), icon=":material/error:")
+        return
+    if analysis["result"]["known_words"] == 0:
+        st.session_state.pop("analysis", None)
+        st.warning("None of the words are in the model's vocabulary, so no reliable prediction "
+                   "can be made.", icon=":material/warning:")
+        return
+    st.session_state["analysis"] = analysis
+    st.toast(f"Analysis complete · {display_name(analysis['model'])}", icon=":material/check_circle:")
+
+
 def render():
     ui.render_page_header(
         "Interactive analysis", "Analyze a News Article",
@@ -78,8 +107,10 @@ def render():
             st.selectbox("Start from an example (optional)", list(EXAMPLES), index=None,
                          placeholder="Choose an example article…", key="w_example", on_change=_load_example)
             st.text_input("Headline", key="w_title", placeholder="e.g. Senate approves new budget plan",
+                          max_chars=500,
                           on_change=_save_inputs)
             st.text_area("Article text", key="w_text", height=260, on_change=_save_inputs,
+                         max_chars=MAX_ARTICLE_CHARS,
                          placeholder="Paste the full article text here…")
             words, chars = ui.word_and_char_count(st.session_state["w_title"], st.session_state["w_text"])
             st.caption(f"{words:,} words · {chars:,} characters  ·  counts update when you click outside "
@@ -95,19 +126,7 @@ def render():
                 st.button("Clear", icon=":material/close:", on_click=_clear)
 
         if analyze:
-            title, text = st.session_state["w_title"], st.session_state["w_text"]
-            if not (title.strip() or text.strip()):
-                st.warning("Please enter a headline and/or article text first.", icon=":material/edit_note:")
-            else:
-                with st.spinner("Analyzing linguistic patterns…"):
-                    analysis = analyze_article(title, text, st.session_state["w_model"])
-                if analysis["result"]["known_words"] == 0:
-                    st.session_state.pop("analysis", None)
-                    st.warning("None of the words are in the model's vocabulary, so no reliable prediction "
-                               "can be made.", icon=":material/warning:")
-                else:
-                    st.session_state["analysis"] = analysis
-                    st.toast(f"Analysis complete · {display_name(analysis['model'])}", icon=":material/check_circle:")
+            _run_analysis(st.session_state["w_title"], st.session_state["w_text"], st.session_state["w_model"])
 
     analysis = st.session_state.get("analysis")
     with right:

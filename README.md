@@ -124,12 +124,13 @@ ML FAKE NEWS/
 │   ├── preprocessing_comparison.py cleaning variants compared with cross-validation
 │   ├── pipeline_ablation.py       effect of each preprocessing/leakage fix and of tuning
 │   └── predict_news.py            predict a custom article from the terminal
-├── models/                        saved pipelines (.pkl, created by training, not in Git)
+├── models/                        saved pipelines (.pkl, committed so the deployed app can load them)
 ├── results/                       tables and charts (created by the scripts)
 └── docs/
     ├── VIVA_NOTES.md              every concept explained from zero + viva Q&A
     ├── PRESENTATION_NOTES.md      slide-by-slide content
-    └── PROJECT_REPORT.md          full project report
+    ├── PROJECT_REPORT.md          full project report
+    └── DEPLOYMENT.md              how to publish the web app (Streamlit Cloud / Hugging Face)
 ```
 
 ## 7. Methodology
@@ -364,6 +365,9 @@ ui/views/            one module per page (overview, comparison, prediction, ...)
 ```
 
 ## 16. Installation
+Requires **Python 3.12 or 3.13**. `requirements.txt` pins the exact library versions the saved
+models were created with (the models must be loaded with the same scikit-learn version).
+
 ```bash
 cd "D:\ML FAKE NEWS"
 python -m venv venv                # optional but recommended
@@ -400,9 +404,15 @@ python src/evaluate_models.py                # re-check the saved pipelines
 python src/predict_news.py --title "Some headline" --text "Some article text"
 ```
 
-**Upgrading from an older version:** the saved models are now complete pipelines. If the
-app says the models are not trained, run `python src/train_all_models.py` once (it also
-deletes the obsolete `models/tfidf_vectorizer.pkl`).
+**Upgrading from an older version:** the saved models are now complete pipelines and are
+committed to Git. If you have old, untracked `models/*.pkl` files, delete or move them before
+`git pull` (Git will not overwrite untracked files). If the app says the models are not
+trained, run `python src/train_all_models.py` once (it also deletes the obsolete
+`models/tfidf_vectorizer.pkl`).
+
+**Deployment:** the web app can be published for free on Streamlit Community Cloud (or on
+Hugging Face Spaces with the included `Dockerfile`). No secrets or environment variables are
+needed. Step-by-step instructions: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 The step-by-step learning scripts (`check_dataset.py` … `svm.py`) can each be run on their
 own in the same way, e.g. `python src/svm.py` trains and evaluates the tuned Linear SVM.
@@ -435,9 +445,10 @@ own in the same way, e.g. `python src/svm.py` trains and evaluates the tuned Lin
 * Transformer models (e.g. BERT) for context-aware understanding.
 * Stronger explainability tools (LIME, SHAP).
 * Add source credibility, social-context and fact-checking-database features.
-* Multilingual support and deployment to the cloud.
+* Multilingual support.
 
 ## 20. Documentation
 * [`docs/VIVA_NOTES.md`](docs/VIVA_NOTES.md): every concept from zero, with viva Q&A
 * [`docs/PRESENTATION_NOTES.md`](docs/PRESENTATION_NOTES.md): slide-by-slide content
 * [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md): full project report
+* [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md): deploying the web app (free hosting, Docker)
